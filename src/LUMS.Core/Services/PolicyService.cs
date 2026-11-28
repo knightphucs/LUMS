@@ -30,9 +30,13 @@ public class PolicyService : IPolicyService
 
     public async Task UpdateAsync(UpdatePolicyRequest request, int adminId, CancellationToken ct = default)
     {
-        if (request.MaxLoanDays < 1 || request.MaxBooksPerReader < 1 || request.MaxReservations < 0 || request.FinePerDay < 0)
+        if (request.MaxLoanDays < 1 ||
+            request.MaxBooksPerReader < 1 ||
+            request.MaxReservations < 1 ||
+            request.FinePerDay < 0)
         {
-            throw new DomainException("Giá trị cấu hình không hợp lệ: số ngày/số sách phải ≥ 1 và mức phạt không được âm.");
+            throw new DomainException(
+                "Giá trị cấu hình không hợp lệ: số ngày mượn, số sách mượn và số lượt đặt trước phải ≥ 1; mức phạt không được âm.");
         }
 
         var now = _clock.Now;
