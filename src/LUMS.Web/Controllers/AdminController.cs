@@ -60,6 +60,15 @@ public class AdminController : Controller
                 TempData["Flash"] = "Đã lưu cấu hình quy định.";
                 return RedirectToAction(nameof(Dashboard));
             }
+                       catch (PolicyValidationException ex)
+            {
+                foreach (var error in ex.Errors)
+                {
+                    ModelState.AddModelError(
+                        $"Policy.{error.Key}",
+                        error.Value);
+                }
+            }
             catch (DomainException ex)
             {
                 ModelState.AddModelError(string.Empty, ex.Message);

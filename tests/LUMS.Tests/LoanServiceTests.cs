@@ -3,6 +3,7 @@ using LUMS.Core.Enums;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Services;
 using LUMS.Tests.Fakes;
+using LUMS.Core.Dtos;
 
 namespace LUMS.Tests;
 
@@ -127,4 +128,76 @@ public class LoanServiceTests
         Assert.True(overdue.IsOverdue);
         Assert.Equal(15000m, overdue.OverdueFine);
     }
+
+
+    [Fact]
+    public async Task RenewAsync_UsesUpdatedPolicyImmediately()
+    {
+        // Arrange: chính sách ban đầu là 7 ngày
+        _policies.Items.Add(new PolicyConfiguration
+        {
+            MaxLoanDays = 7,
+            MaxBooksPerReader = 5,
+            MaxReservations = 3,
+            FinePerDay = 5000m
+        });
+
+        // Admin cập nhật chính sách lên 12 ngày
+        var policyService = new PolicyService(
+            _policies, _logs, _uow, _clock);
+
+        await policyService.UpdateAsync(
+            new UpdatePolicyRequest(
+                MaxLoanDays: 12,
+                MaxBooksPerReader: 5,
+                MaxReservations: 3,
+                FinePerDay: 5000m),
+            adminId: 99);
+
+        // Tạo khoản mượn còn hạn 3 ngày
+        AddLoan(id: 10, dueInDays: 3);
+
+        // Act: gia hạn ngay sau khi cập nhật chính sách
+        var result = await CreateSut().RenewAsync(10, ReaderId);
+
+        // Assert: sử dụng 12 ngày mới, không phải 7 ngày cũ
+        Assert.Equal(_clock.Today.AddDays(3 + 12), result.NewDueDate);
+    }
+
+    [Fact]
+    public async Task GetActiveLoansAsync_UsesUpdatedFinePolicyImmediately()
+    {
+        // Arrange: mức phạt ban đầu là 5.000 đồng/ngày
+        _policies.Items.Add(new PolicyConfiguration
+        {
+            MaxLoanDays = 14,
+            MaxBooksPerReader = 5,
+            MaxReservations = 3,
+            FinePerDay = 5000m
+        });
+
+        // Admin cập nhật mức phạt lên 8.000 đồng/ngày
+        var policyService = new PolicyService(
+            _policies, _logs, _uow, _clock);
+
+        await policyService.UpdateAsync(
+            new UpdatePolicyRequest(
+                MaxLoanDays: 14,
+                MaxBooksPerReader: 5,
+                MaxReservations: 3,
+                FinePerDay: 8000m),
+            adminId: 99);
+
+        // Khoản mượn quá hạn 3 ngày
+        AddLoan(id: 11, dueInDays: -3);
+
+        // Act
+        var rows = await CreateSut().GetActiveLoansAsync(ReaderId);
+
+        // Assert: 3 ngày x 8.000 đồng = 24.000 đồng
+        var overdue = Assert.Single(rows);
+        Assert.True(overdue.IsOverdue);
+        Assert.Equal(24000m, overdue.OverdueFine);
+    }
+
 }

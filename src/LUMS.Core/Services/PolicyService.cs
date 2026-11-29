@@ -28,37 +28,53 @@ public class PolicyService : IPolicyService
         return new PolicyDto(p.MaxLoanDays, p.MaxBooksPerReader, p.MaxReservations, p.FinePerDay);
     }
 
-    public async Task UpdateAsync(UpdatePolicyRequest request, int adminId, CancellationToken ct = default)
+
+public async Task UpdateAsync(
+    UpdatePolicyRequest request,
+    int adminId,
+    CancellationToken ct = default)
+{
+    var errors = new Dictionary<string, string>();
+
+    if (request.MaxLoanDays < 1 || request.MaxLoanDays > 90)
+        errors[nameof(request.MaxLoanDays)] =
+            "Số ngày mượn tối đa phải từ 1 đến 90.";
+
+    if (request.MaxBooksPerReader < 1 || request.MaxBooksPerReader > 20)
+        errors[nameof(request.MaxBooksPerReader)] =
+            "Số sách mượn cùng lúc phải từ 1 đến 20.";
+
+    if (request.MaxReservations < 1)
+        errors[nameof(request.MaxReservations)] =
+            "Số lượt đặt trước tối đa phải lớn hơn 0.";
+
+    if (request.FinePerDay < 0 || request.FinePerDay > 1_000_000)
+        errors[nameof(request.FinePerDay)] =
+            "Mức phạt mỗi ngày phải từ 0 đến 1.000.000 đồng.";
+
+    if (errors.Count > 0)
+        throw new PolicyValidationException(errors);
+
+    var now = _clock.Now;
+
+    await _policies.AddAsync(new PolicyConfiguration
     {
-        if (request.MaxLoanDays < 1 ||
-            request.MaxBooksPerReader < 1 ||
-            request.MaxReservations < 1 ||
-            request.FinePerDay < 0)
-        {
-            throw new DomainException(
-                "Giá trị cấu hình không hợp lệ: số ngày mượn, số sách mượn và số lượt đặt trước phải ≥ 1; mức phạt không được âm.");
-        }
+        MaxLoanDays = request.MaxLoanDays,
+        MaxBooksPerReader = request.MaxBooksPerReader,
+        MaxReservations = request.MaxReservations,
+        FinePerDay = request.FinePerDay,
+        UpdatedById = adminId,
+        EffectiveFrom = now
+    }, ct);
 
-        var now = _clock.Now;
+    await _logs.AddAsync(new SystemLog
+    {
+        AccountId = adminId,
+        Action = $"Cập nhật cấu hình: Số ngày mượn tối đa = {request.MaxLoanDays}; Số sách mượn cùng lúc = {request.MaxBooksPerReader}; Số lượt đặt trước tối đa = {request.MaxReservations}; Mức phạt mỗi ngày = {request.FinePerDay}",
+        RelatedObject = "PolicyConfiguration",
+        Timestamp = now
+    }, ct);
 
-        await _policies.AddAsync(new PolicyConfiguration
-        {
-            MaxLoanDays = request.MaxLoanDays,
-            MaxBooksPerReader = request.MaxBooksPerReader,
-            MaxReservations = request.MaxReservations,
-            FinePerDay = request.FinePerDay,
-            UpdatedById = adminId,
-            EffectiveFrom = now
-        }, ct);
-
-        await _logs.AddAsync(new SystemLog
-        {
-            AccountId = adminId,
-            Action = $"Cập nhật cấu hình: Số ngày mượn tối đa = {request.MaxLoanDays}; Số sách mượn cùng lúc = {request.MaxBooksPerReader}; Số lượt đặt trước tối đa = {request.MaxReservations}; Mức phạt mỗi ngày = {request.FinePerDay}",
-            RelatedObject = "PolicyConfiguration",
-            Timestamp = now
-        }, ct);
-
-        await _uow.SaveChangesAsync(ct);
-    }
+    await _uow.SaveChangesAsync(ct);
+}
 }

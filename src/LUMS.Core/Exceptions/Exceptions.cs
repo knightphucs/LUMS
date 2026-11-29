@@ -34,3 +34,16 @@ public class DuplicateIsbnException : DomainException
     public string Isbn { get; }
     public int ExistingBookId { get; }
 }
+
+
+public class PolicyValidationException : DomainException
+{
+    public PolicyValidationException(
+        IReadOnlyDictionary<string, string> errors)
+        : base(string.Join(" ", errors.Values))
+    {
+        Errors = errors;
+    }
+
+    public IReadOnlyDictionary<string, string> Errors { get; }
+}
