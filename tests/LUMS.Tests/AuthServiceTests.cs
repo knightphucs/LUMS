@@ -1,0 +1,276 @@
+using LUMS.Core.Dtos;
+using LUMS.Core.Entities;
+using LUMS.Core.Enums;
+using LUMS.Core.Services;
+using LUMS.Tests.Fakes;
+
+namespace LUMS.Tests;
+
+public class AuthServiceTests
+{
+    private readonly FakeAccountRepository _accounts = new();
+    private readonly FakePasswordHasher _hasher = new();
+    private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeClock _clock =
+        new(new DateTime(2026, 11, 29, 9, 0, 0));
+
+    private AuthService CreateSut()
+    {
+        return new AuthService(_accounts, _hasher, _uow, _clock);
+    }
+
+    private Account AddAccount(
+        int id = 1,
+        string email = "student@lums.edu.vn",
+        string code = "22500001",
+        string password = "Correct@123",
+        Role role = Role.DocGia,
+        AccountStatus status = AccountStatus.HoatDong)
+    {
+        var account = new Account
+        {
+            Id = id,
+            FullName = "Nguyen Van A",
+            Email = email,
+            Code = code,
+            PasswordHash = _hasher.Hash(password),
+            Role = role,
+            Status = status,
+            CreatedAt = _clock.Now
+        };
+
+        _accounts.Items.Add(account);
+        return account;
+    }
+
+    // ---------- Đăng nhập bằng Email / MSSV / mã nhân viên ----------
+
+    [Theory]
+    [InlineData("student@lums.edu.vn")]
+    [InlineData("22500001")]
+    public async Task Login_ValidEmailOrStudentCode_ReturnsSuccess(
+        string login)
+    {
+        AddAccount();
+
+        var result = await CreateSut().LoginAsync(login, "Correct@123");
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(result.User);
+        Assert.Equal(1, result.User.Id);
+        Assert.Equal(Role.DocGia, result.User.Role);
+        Assert.Null(result.Error);
+    }
+
+    [Fact]
+    public async Task Login_ValidStaffCode_ReturnsSuccess()
+    {
+        AddAccount(
+            email: "librarian@lums.edu.vn",
+            code: "NV001",
+            role: Role.ThuThu);
+
+        var result = await CreateSut().LoginAsync("NV001", "Correct@123");
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(result.User);
+        Assert.Equal(Role.ThuThu, result.User.Role);
+    }
+
+    [Fact]
+    public async Task Login_ValidAdminAccount_ReturnsAdminRole()
+    {
+        AddAccount(
+            email: "admin@lums.edu.vn",
+            code: "ADMIN01",
+            role: Role.Admin);
+
+        var result = await CreateSut().LoginAsync(
+            "admin@lums.edu.vn",
+            "Correct@123");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(Role.Admin, result.User!.Role);
+    }
+
+    [Fact]
+    public async Task Login_TrimmedLoginValue_ReturnsSuccess()
+    {
+        AddAccount();
+
+        var result = await CreateSut().LoginAsync(
+            "  student@lums.edu.vn  ",
+            "Correct@123");
+
+        Assert.True(result.Succeeded);
+    }
+
+    // ---------- Thông tin đăng nhập không hợp lệ ----------
+
+    [Fact]
+    public async Task Login_WrongPassword_ReturnsFailureAndIncrementsCount()
+    {
+        var account = AddAccount();
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "WrongPassword");
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.User);
+        Assert.False(result.IsLockedOut);
+        Assert.Equal(1, account.FailedLoginCount);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_UnknownAccount_ReturnsFailureWithoutSaving()
+    {
+        var result = await CreateSut().LoginAsync(
+            "unknown@lums.edu.vn",
+            "Correct@123");
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.User);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_EmptyLogin_ReturnsFailureWithoutSaving()
+    {
+        var result = await CreateSut().LoginAsync("", "Correct@123");
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    // ---------- Trạng thái tài khoản ----------
+
+    [Fact]
+    public async Task Login_PendingAccount_ReturnsFailure()
+    {
+        AddAccount(status: AccountStatus.ChoXacNhan);
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "Correct@123");
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.User);
+        Assert.Contains("chờ Admin xác nhận", result.Error);
+    }
+
+    [Fact]
+    public async Task Login_DisabledAccount_ReturnsFailure()
+    {
+        AddAccount(status: AccountStatus.Khoa);
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "Correct@123");
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.User);
+        Assert.Contains("đã bị khóa", result.Error);
+    }
+
+    // ---------- Cơ chế tạm khóa sau 5 lần sai ----------
+
+    [Fact]
+    public async Task Login_FiveWrongAttempts_LocksAccountFor15Minutes()
+    {
+        var account = AddAccount();
+
+        LoginResult? result = null;
+
+        for (var i = 0; i < AuthPolicy.MaxFailedAttempts; i++)
+        {
+            result = await CreateSut().LoginAsync(
+                "student@lums.edu.vn",
+                "WrongPassword");
+        }
+
+        Assert.NotNull(result);
+        Assert.False(result.Succeeded);
+        Assert.True(result.IsLockedOut);
+        Assert.Equal(15, result.LockoutMinutesRemaining);
+
+        Assert.Equal(0, account.FailedLoginCount);
+        Assert.Equal(_clock.Now.AddMinutes(15), account.LockoutEnd);
+        Assert.Equal(5, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_DuringLockout_EvenCorrectPassword_IsRejected()
+    {
+        var account = AddAccount();
+
+        account.LockoutEnd = _clock.Now.AddMinutes(15);
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "Correct@123");
+
+        Assert.False(result.Succeeded);
+        Assert.True(result.IsLockedOut);
+        Assert.Null(result.User);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_After15Minutes_CorrectPassword_SucceedsAndUnlocks()
+    {
+        var account = AddAccount();
+
+        account.FailedLoginCount = 0;
+        account.LockoutEnd = _clock.Now.AddMinutes(15);
+
+        _clock.Now = _clock.Now.AddMinutes(15);
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "Correct@123");
+
+        Assert.True(result.Succeeded);
+        Assert.Null(account.LockoutEnd);
+        Assert.Equal(0, account.FailedLoginCount);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_AfterLockoutExpired_WrongPassword_StartsNewCount()
+    {
+        var account = AddAccount();
+
+        account.FailedLoginCount = 0;
+        account.LockoutEnd = _clock.Now.AddMinutes(15);
+
+        _clock.Now = _clock.Now.AddMinutes(16);
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "WrongPassword");
+
+        Assert.False(result.Succeeded);
+        Assert.False(result.IsLockedOut);
+        Assert.Equal(1, account.FailedLoginCount);
+        Assert.Null(account.LockoutEnd);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task Login_SuccessAfterPreviousFailures_ResetsFailedCount()
+    {
+        var account = AddAccount();
+        account.FailedLoginCount = 3;
+
+        var result = await CreateSut().LoginAsync(
+            "student@lums.edu.vn",
+            "Correct@123");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(0, account.FailedLoginCount);
+        Assert.Null(account.LockoutEnd);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+}
