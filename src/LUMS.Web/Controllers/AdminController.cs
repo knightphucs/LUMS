@@ -50,17 +50,17 @@ public class AdminController : Controller
             {
                 await _policies.UpdateAsync(
                     new UpdatePolicyRequest(
-                        policy.MaxLoanDays,
-                        policy.MaxBooksPerReader,
-                        policy.MaxReservations,
-                        policy.FinePerDay),
+                        policy.MaxLoanDays!.Value,
+                        policy.MaxBooksPerReader!.Value,
+                        policy.MaxReservations!.Value,
+                        policy.FinePerDay!.Value),
                     User.GetAccountId(),
                     ct);
 
                 TempData["Flash"] = "Đã lưu cấu hình quy định.";
                 return RedirectToAction(nameof(Dashboard));
             }
-                       catch (PolicyValidationException ex)
+            catch (PolicyValidationException ex)
             {
                 foreach (var error in ex.Errors)
                 {
