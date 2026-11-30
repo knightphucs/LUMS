@@ -47,7 +47,12 @@
         <p>
             <strong>Không tìm thấy sách phù hợp.</strong>
         </p>
-        <p>Thử từ khóa khác hoặc điều chỉnh bộ lọc tìm kiếm.</p>
+        <p>Thử từ khóa khác hoặc bỏ bớt bộ lọc</p>
+        <a class="btn btn--outline-strong empty__action"
+           asp-controller="Books"
+           asp-action="Index">
+            Xóa bộ lọc
+        </a>
     </div>
 }
 else
