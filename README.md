@@ -3,7 +3,7 @@
 Dự án mẫu để **demo mã nguồn** cho môn *Phát triển dự án phần mềm* — Nhóm 14.
 Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC · 4 pattern: MVC, Repository, Dependency Injection, Dependency Inversion**.
 
-> **Trạng thái:** đã build và chạy thử trên .NET 8 + SQL Server 2022 (Docker): `dotnet build` không lỗi/không cảnh báo, `dotnet test` đạt 13/13. Vẫn nên chạy lại `dotnet build` và `dotnet test` (mục 2) trên máy demo trước buổi trình bày.
+> **Trạng thái:** đã build và chạy thử trên .NET 8 + SQL Server 2022 (Docker): `dotnet build` không lỗi/không cảnh báo, `dotnet test` đạt 93/93 (sau Sprint 2). Vẫn nên chạy lại `dotnet build` và `dotnet test` (mục 2) trên máy demo trước buổi trình bày.
 
 ---
 
@@ -30,6 +30,15 @@ Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC �
 | POST | `/api/loans/{id}/renew` | Độc giả (cần header `X-CSRF-TOKEN`) | UC-01-04 |
 
 Mã lỗi: `409` vi phạm quy tắc nghiệp vụ (quá hạn / có người đặt trước), `404` không tìm thấy, `403` sai chủ sở hữu hoặc sai vai trò, `401` chưa đăng nhập. Nội dung lỗi theo chuẩn ProblemDetails (RFC 7807).
+
+### Đã có sau Sprint 2
+
+- **Khóa đăng nhập:** nhập sai mật khẩu 5 lần thì tài khoản bị tạm khóa 15 phút (kể cả khi sau đó nhập đúng); trang đăng nhập báo số phút còn lại. Đăng nhập đúng hoặc hết hạn khóa thì bộ đếm được xóa.
+- **Nhật ký truy cập trái phép:** vào trang/API không đủ quyền thì ghi một dòng "Truy cập trái phép: <đường dẫn>" vào *Nhật ký hệ thống* (hiện ở Dashboard Admin).
+- **Trang 403 theo vai trò:** có nút điều hướng về đúng trang chính của vai trò đang đăng nhập (Độc giả → OPAC, Thủ thư → Quản lý kho sách, Admin → Dashboard).
+- **Đăng xuất an toàn:** đăng xuất chỉ nhận POST kèm token CSRF; các trang cần đăng nhập trả `Cache-Control: no-store` nên bấm Back sau khi đăng xuất không còn thấy dữ liệu cũ.
+- **Cấu hình quy định:** thêm *Số lượt đặt trước tối đa*; ô để trống hoặc giá trị ngoài khoảng cho phép đều bị từ chối và báo lỗi tiếng Việt dưới đúng ô; mỗi lần lưu thêm một dòng cấu hình mới và một dòng nhật ký.
+- **Quản lý kho sách** (`/Staff/Books`): thêm đầu sách mới (kèm số bản sao), sửa thông tin sách, thêm bản sao; nếu ISBN đã có thì hiện hộp gộp để thêm bản sao vào đầu sách cũ thay vì tạo trùng.
 
 ---
 
@@ -316,10 +325,9 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - `EnsureCreated` thay cho EF Migrations (chỉ để demo cho nhanh).
 
 **Chưa làm (ngoài phạm vi "dựng layout + 1 luồng chạy thật")**
-- Đăng ký (UC-00-02), quên mật khẩu (UC-00-03), khóa tài khoản sau nhiều lần sai (nhánh thay thế của UC-00-01).
-- Ghi nhật ký khi truy cập trái phép (nhánh thay thế của UC-00-07); hiện chỉ chuyển sang trang 403.
+- Đăng ký (UC-00-02), quên mật khẩu (UC-00-03).
 - Đặt trước sách, yêu thích, lịch sử mượn, thông tin cá nhân.
-- Thêm/sửa sách (UC-02-03; hộp thoại chỉ mới là giao diện), xuất Excel (UC-02-05), tạo tài khoản (UC-03-01), mượn/trả tại quầy (UC-02-01/02).
+- Xuất Excel (UC-02-05), tạo tài khoản (UC-03-01), mượn/trả tại quầy (UC-02-01/02).
 - Ảnh bìa sách thật (đang dùng ô giữ chỗ như wireframe).
 
 **Bước tiếp theo hợp lý:** hiện thực UC-02-03 (thêm/sửa sách) — thêm `IBookService.CreateAsync` + `BookRepository`, nối vào hộp thoại có sẵn — để cô thấy một luồng ghi dữ liệu đi qua đủ 4 pattern.
