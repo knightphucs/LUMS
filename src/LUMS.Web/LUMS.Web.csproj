@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>LUMS.Web</RootNamespace>
+    <UserSecretsId>b5503d4b-1add-45a7-8ded-ca6d9e1bbe80</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
