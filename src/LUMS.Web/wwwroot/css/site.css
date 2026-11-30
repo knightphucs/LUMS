@@ -384,12 +384,53 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 .plain-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); font-size: 12px; color: var(--c-muted); }
 .plain-list strong { color: var(--c-text); font-weight: 500; }
 
-.chart { display: flex; align-items: flex-end; gap: var(--s2); height: 200px; padding: 0 var(--s1); background: #f9fafc; border-radius: var(--radius); }
-.chart__col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding-top: var(--s1); }
-.chart__bar { width: 100%; min-height: 4px; background: #b6c4e6; border-radius: 4px 4px 0 0; transition: height .3s; }
-.chart__col:hover .chart__bar { background: var(--c-primary); }
-.chart__value { font-size: 10px; color: var(--c-muted); }
-.chart__label { font-size: 10px; color: var(--c-muted); padding-bottom: 6px; }
+.chart {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s1);
+    width: 100%;
+    min-width: 0;
+    height: 200px;
+    padding: 0 var(--s1);
+    overflow: hidden;
+    background: #f9fafc;
+    border-radius: var(--radius);
+}
+
+.chart__col {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    padding-top: var(--s1);
+}
+
+.chart__bar {
+    width: 100%;
+    min-height: 4px;
+    background: #b6c4e6;
+    border-radius: 4px 4px 0 0;
+    transition: height .3s;
+}
+
+.chart__col:hover .chart__bar {
+    background: var(--c-primary);
+}
+
+.chart__value,
+.chart__label {
+    font-size: 10px;
+    color: var(--c-muted);
+    white-space: nowrap;
+}
+
+.chart__label {
+    padding-bottom: 6px;
+}
 
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s3); }
 .toolbar__search {
@@ -465,9 +506,32 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
     :root { --topbar-h: 56px; }
     body { padding-bottom: 56px; }
     .page { padding: var(--s2) var(--s2) var(--s4); }
-    .topbar__inner { padding: 0 var(--s2); gap: var(--s2); }
+
+    .topbar__inner {
+        padding: 0 var(--s2);
+        gap: var(--s2);
+        min-width: 0;
+    }
+
     .topnav { display: none; }
-    .topbar__title { font-size: 15px; }
+
+    .topbar__title {
+        font-size: 15px;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .topbar__actions {
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .usermenu__summary {
+        flex-shrink: 0;
+    }
+
     .usermenu__text { display: none; }
 
     .hero { grid-template-columns: 1fr; }
