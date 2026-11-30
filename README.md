@@ -322,7 +322,7 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - **`NVARCHAR` thay vì `VARCHAR`:** ERD ghi `VARCHAR`, nhưng tiếng Việt có dấu cần `NVARCHAR` trong SQL Server. Nên cập nhật lại Chuyên đề 2.
 - **Cookie authentication**, chưa dùng JWT: phù hợp web MVC render phía server; JWT là bước nâng cấp nếu cần cho ứng dụng di động.
 - Menu nhân viên (Dashboard / Kho sách / OPAC) là phần thêm ngoài wireframe.
-- `EnsureCreated` thay cho EF Migrations (chỉ để demo cho nhanh).
+- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate` và `AddLoginLockout`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
 
 **Chưa làm (ngoài phạm vi "dựng layout + 1 luồng chạy thật")**
 - Đăng ký (UC-00-02), quên mật khẩu (UC-00-03).
@@ -330,4 +330,4 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - Xuất Excel (UC-02-05), tạo tài khoản (UC-03-01), mượn/trả tại quầy (UC-02-01/02).
 - Ảnh bìa sách thật (đang dùng ô giữ chỗ như wireframe).
 
-**Bước tiếp theo hợp lý:** hiện thực UC-02-03 (thêm/sửa sách) — thêm `IBookService.CreateAsync` + `BookRepository`, nối vào hộp thoại có sẵn — để cô thấy một luồng ghi dữ liệu đi qua đủ 4 pattern.
+**Bước tiếp theo hợp lý:** hiện thực mượn/trả tại quầy (UC-02-01 / UC-02-02) — Thủ thư quét thẻ Độc giả + mã bản sao để ghi nhận mượn, trả và tự tính phạt trễ hạn; áp dụng luôn *Số sách mượn cùng lúc* và *Số ngày mượn tối đa* trong cấu hình quy định. Đây là luồng ghi dữ liệu còn thiếu và đi qua đủ 4 pattern (Service → Repository → Unit of Work).
