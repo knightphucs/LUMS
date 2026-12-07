@@ -66,6 +66,7 @@ public class PolicyServiceTests
     [InlineData(14, 5, 0, 5000, "MaxReservations")]
     [InlineData(14, 5, 3, -1, "FinePerDay")]
     [InlineData(14, 5, 3, 1000001, "FinePerDay")]
+    [InlineData(14, 5, 3, 0, "FinePerDay")]
     public async Task UpdateAsync_InvalidValue_ReturnsFieldErrorWithoutSaving(
         int maxLoanDays,
         int maxBooksPerReader,
@@ -120,4 +121,19 @@ public class PolicyServiceTests
         Assert.Empty(_logs.Items);
         Assert.Equal(0, _uow.SaveCount);
     }
+    [Fact]
+public async Task GetCurrentAsync_WhenNoPolicyConfigured_ReturnsDefaultPolicy()
+{
+    // Arrange
+    var sut = CreateSut();
+
+    // Act
+    var result = await sut.GetCurrentAsync();
+
+    // Assert
+    Assert.Equal(14, result.MaxLoanDays);
+    Assert.Equal(5, result.MaxBooksPerReader);
+    Assert.Equal(3, result.MaxReservations);
+    Assert.Equal(5000m, result.FinePerDay);
+}
 }
