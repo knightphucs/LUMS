@@ -345,6 +345,54 @@ public class LoanServiceTests
     }
 
     [Fact]
+    public async Task CheckOutAsync_WhenReaderKeepsOverdueBook_ThrowsWithAccruingFineAndDoesNotSave()
+    {
+        // Bug Hảo báo: Độc giả giữ sách quá hạn (phạt tạm tính, chưa có phiếu phạt) vẫn mượn thêm được.
+        UsePolicy();
+        AddReader();
+        var copy = AddCopy();
+        AddLoan(id: 1, dueInDays: -3); // trễ 3 ngày × 5.000đ
+        AddLoan(id: 2, dueInDays: 4);  // còn hạn, không phạt
+
+        var ex = await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().CheckOutAsync(ReaderCode, CopyCode, LibrarianId));
+
+        Assert.Contains("phạt chưa thanh toán: 15.000đ", ex.Message);
+        Assert.Equal(CopyStatus.SanSang, copy.Status);
+        Assert.Equal(2, _loans.Items.Count);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task CirculationReader_UnpaidFines_IncludesIssuedAndAccruingFines()
+    {
+        UsePolicy();
+        AddReader();
+        AddLoan(id: 1, dueInDays: -2); // 10.000đ tạm tính
+        _fines.Items.Add(new Fine { ReaderId = ReaderId, Amount = 7000m, PaymentStatus = PaymentStatus.ChuaThanhToan });
+
+        var reader = await CreateSut().GetCirculationReaderAsync(ReaderCode);
+
+        Assert.Equal(17000m, reader.UnpaidFines);
+        Assert.False(reader.CanBorrow);
+        Assert.Contains("17.000đ", reader.BlockedReason);
+    }
+
+    [Fact]
+    public async Task CheckOutAsync_WhenOtherLoansAreNotOverdue_DoesNotBlock()
+    {
+        UsePolicy();
+        AddReader();
+        AddCopy();
+        AddLoan(id: 1, dueInDays: 0); // đến hạn hôm nay, chưa trễ
+
+        var result = await CreateSut().CheckOutAsync(ReaderCode, CopyCode, LibrarianId);
+
+        Assert.Equal(2, result.Reader.ActiveLoanCount);
+        Assert.Equal(0m, result.Reader.UnpaidFines);
+    }
+
+    [Fact]
     public async Task CheckOutAsync_PaidFinesAndOtherReadersFines_DoNotBlock()
     {
         AddReader();
