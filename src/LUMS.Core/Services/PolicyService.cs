@@ -48,9 +48,9 @@ public async Task UpdateAsync(
         errors[nameof(request.MaxReservations)] =
             "Số lượt đặt trước tối đa phải lớn hơn 0.";
 
-    if (request.FinePerDay < 0 || request.FinePerDay > 1_000_000)
-        errors[nameof(request.FinePerDay)] =
-            "Mức phạt mỗi ngày phải từ 0 đến 1.000.000 đồng.";
+    if (request.FinePerDay <= 0 || request.FinePerDay > 1_000_000)
+    errors[nameof(request.FinePerDay)] =
+        "Mức phạt mỗi ngày phải lớn hơn 0 và không vượt quá 1.000.000 đồng.";
 
     if (errors.Count > 0)
         throw new PolicyValidationException(errors);
