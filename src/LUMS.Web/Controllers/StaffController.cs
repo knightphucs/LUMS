@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
@@ -18,11 +19,93 @@ public class StaffController : Controller
     public const string BookFormIdKey = "BookFormId";
     public const string MergeSuggestionKey = "MergeSuggestion";
 
-    private readonly IBookService _books;
+    // Khoá TempData: biên lai (JSON) của giao dịch vừa xác nhận ở quầy Mượn/Trả.
+    private const string ReceiptKey = "CirculationReceipt";
 
-    public StaffController(IBookService books)
+    private readonly IBookService _books;
+    private readonly ILoanService _loans;
+
+    public StaffController(IBookService books, ILoanService loans)
     {
         _books = books;
+        _loans = loans;
+    }
+
+    // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
+    [HttpGet]
+    public async Task<IActionResult> Circulation(string? readerCode, CancellationToken ct) =>
+        View(await BuildCirculationModelAsync(readerCode, new List<string>(), null, null, false, ct));
+
+    /// <summary>
+    /// POST /Staff/Circulation — mọi thao tác trên màn hình quầy, danh sách bản sao gửi kèm qua các ô ẩn copyIds:
+    /// op = reader (quét thẻ) | add (quét bản sao) | overdue (kiểm tra quá hạn) | confirm (xác nhận giao dịch);
+    /// nút "x" gửi remove = mã bản sao cần bỏ khỏi danh sách.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Circulation(
+        string? readerCode, List<string>? copyIds, string? scan, string? op, string? remove, CancellationToken ct)
+    {
+        var cart = (copyIds ?? new List<string>())
+            .Select(c => c.Trim()).Where(c => c.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        string? error = null;
+        string? keepScan = null;
+
+        if (!string.IsNullOrEmpty(remove))
+        {
+            cart.RemoveAll(c => string.Equals(c, remove, StringComparison.OrdinalIgnoreCase));
+        }
+        else if (op == "add")
+        {
+            var code = scan?.Trim() ?? string.Empty;
+            if (code.Length == 0)
+            {
+                error = "Vui lòng quét hoặc nhập mã bản sao.";
+            }
+            else if (cart.Contains(code, StringComparer.OrdinalIgnoreCase))
+            {
+                error = $"Bản sao {code} đã có trong danh sách.";
+            }
+            else
+            {
+                // Mã không tồn tại thì báo lỗi và không đưa vào danh sách; các lỗi khác vẫn hiện ở dòng tương ứng.
+                var check = await _loans.PreviewCirculationAsync(null, new[] { code }, ct);
+                if (check.Items.Count == 1 && !check.Items[0].CopyExists)
+                {
+                    error = check.Items[0].Problem;
+                    keepScan = code;
+                }
+                else
+                {
+                    cart.Add(code);
+                }
+            }
+        }
+        else if (op == "confirm")
+        {
+            try
+            {
+                var result = await _loans.ProcessCirculationAsync(readerCode, cart, User.GetAccountId(), ct);
+                var receipt = BuildReceipt(result);
+                TempData[ReceiptKey] = JsonSerializer.Serialize(receipt);
+                var parts = new List<string>();
+                if (result.CheckOuts.Count > 0) parts.Add($"{result.CheckOuts.Count} mượn");
+                if (result.CheckIns.Count > 0) parts.Add($"{result.CheckIns.Count} trả");
+                TempData["Flash"] = $"Đã xử lý {receipt.Lines.Count} giao dịch ({string.Join(", ", parts)}).";
+                // PRG: F5 không xử lý lại; giữ Độc giả trên màn hình để phục vụ tiếp.
+                return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader?.Code });
+            }
+            catch (NotImplementedException)
+            {
+                error = "Chức năng trả sách (FR-02-02) đang được phát triển. Hãy bỏ các dòng \"Trả sách\" để xác nhận phần mượn.";
+            }
+            catch (Exception ex) when (ex is DomainException or NotFoundException)
+            {
+                error = ex.Message;
+            }
+        }
+
+        return View(await BuildCirculationModelAsync(readerCode, cart, error, keepScan, op == "overdue", ct));
     }
 
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=
@@ -129,6 +212,68 @@ public class StaffController : Controller
             ("Số lượng bản sao", nameof(CreateBookRequest.CopyCount))
         };
         return map.FirstOrDefault(m => ex.Message.StartsWith(m.Prefix, StringComparison.Ordinal)).Field ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Dựng model màn hình quầy: xem trước danh sách quét (chưa lưu), thống kê hôm nay, biên lai vừa in (nếu có).
+    /// Mã thẻ Độc giả sai thì báo lỗi nhưng vẫn giữ danh sách (các dòng trả sách vẫn xử lý được).
+    /// </summary>
+    private async Task<CirculationViewModel> BuildCirculationModelAsync(
+        string? readerCode, List<string> cart, string? error, string? scan, bool showLoans, CancellationToken ct)
+    {
+        CirculationPreviewDto preview;
+        try
+        {
+            preview = await _loans.PreviewCirculationAsync(readerCode, cart, ct);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            error ??= ex.Message;
+            preview = await _loans.PreviewCirculationAsync(null, cart, ct);
+        }
+
+        IReadOnlyList<LoanDto>? loans = null;
+        if (showLoans)
+        {
+            if (preview.Reader is null)
+            {
+                error ??= "Quét thẻ Độc giả trước khi kiểm tra quá hạn.";
+            }
+            else
+            {
+                loans = await _loans.GetActiveLoansAsync(preview.Reader.Id, ct);
+            }
+        }
+
+        CirculationReceipt? receipt = null;
+        if (TempData[ReceiptKey] is string json)
+        {
+            receipt = JsonSerializer.Deserialize<CirculationReceipt>(json);
+        }
+
+        return new CirculationViewModel
+        {
+            ReaderCode = readerCode?.Trim(),
+            Reader = preview.Reader,
+            Items = preview.Items,
+            CanConfirm = preview.CanConfirm,
+            Scan = scan,
+            Error = error,
+            ReaderLoans = loans,
+            Receipt = receipt,
+            Stats = await _loans.GetCirculationStatsAsync(ct)
+        };
+    }
+
+    private CirculationReceipt BuildReceipt(CirculationResultDto result)
+    {
+        var lines = result.CheckIns
+            .Select(i => new CirculationReceiptLine(i.CopyId, i.BookTitle, CirculationItemType.Tra, i.ReturnedDate, i.FineAmount))
+            .Concat(result.CheckOuts
+                .Select(o => new CirculationReceiptLine(o.CopyId, o.BookTitle, CirculationItemType.Muon, o.DueDate, 0m)))
+            .ToList();
+        return new CirculationReceipt(
+            DateTime.Now, User.GetFullName(), result.Reader?.FullName, result.Reader?.Code, lines);
     }
 
     private async Task<BookSearchViewModel> BuildBooksModelAsync(

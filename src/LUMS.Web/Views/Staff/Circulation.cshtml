@@ -1,0 +1,216 @@
+@model CirculationViewModel
+@{
+    ViewData["Title"] = "Quầy Thủ thư - Xử lý Mượn / Trả";
+    var flash = TempData["Flash"] as string;
+    var reader = Model.Reader;
+    var receipt = Model.Receipt;
+}
+
+@* Wireframe 04 · Màn hình Xử lý Mượn - Trả (FR-02-01 mượn, FR-02-02 trả).
+   Một form duy nhất; danh sách bản sao đã quét đi kèm qua các ô ẩn copyIds. Enter trong mỗi ô quét bấm đúng nút
+   của ô đó (data-enter-submit, xem site.js). *@
+<form method="post" asp-action="Circulation" class="circ" autocomplete="off">
+    @foreach (var item in Model.Items)
+    {
+        <input type="hidden" name="copyIds" value="@item.CopyId" />
+    }
+
+    @* ===== Bước 1: thẻ Độc giả ===== *@
+    <aside class="circ__reader" aria-labelledby="step1">
+        <h2 class="circ__step" id="step1">Bước 1: Quét mã thẻ bạn đọc</h2>
+        <div class="circ__scan">
+            <label class="sr-only" for="readerCode">Mã thẻ Độc giả</label>
+            <input id="readerCode" name="readerCode" value="@Model.ReaderCode"
+                   placeholder="Quét hoặc nhập mã thẻ sinh viên..." data-enter-submit="btn-reader"
+                   autofocus="@(reader is null && Model.Items.Count == 0)" />
+            <button id="btn-reader" type="submit" name="op" value="reader" class="btn btn--outline-muted">Kiểm tra</button>
+        </div>
+
+        <hr class="circ__divider" />
+
+        @if (reader is not null)
+        {
+            <div class="circ__profile">
+                <span class="avatar circ__avatar" aria-hidden="true">@DisplayText.Initials(reader.FullName)</span>
+                <div>
+                    <div class="circ__name">@reader.FullName</div>
+                    <div class="circ__meta">@(reader.ReaderType == ReaderType.GiangVien ? "Mã CB" : "MSSV"): @reader.Code</div>
+                </div>
+            </div>
+
+            <hr class="circ__divider" />
+
+            <dl class="circ__facts">
+                <dt>Sách đang mượn:</dt>
+                <dd class="@(reader.ActiveLoanCount >= reader.MaxBooksPerReader ? "text-danger" : "")">@reader.ActiveLoanCount / @reader.MaxBooksPerReader cuốn</dd>
+                <dt>Tiền phạt hiện tại:</dt>
+                <dd class="@(reader.UnpaidFines > 0 ? "text-danger" : "text-ok")">@DisplayText.Money(reader.UnpaidFines)</dd>
+                @if (reader.Status != AccountStatus.HoatDong)
+                {
+                    <dt>Trạng thái:</dt>
+                    <dd><span class="badge @DisplayText.AccountStatusBadge(reader.Status)">@DisplayText.AccountStatusName(reader.Status)</span></dd>
+                }
+            </dl>
+
+            @if (!reader.CanBorrow)
+            {
+                <div class="alert alert--danger circ__alert" role="alert"><strong>Không thể mượn:</strong> @reader.BlockedReason</div>
+            }
+        }
+        else
+        {
+            <p class="circ__meta">Chưa có thông tin bạn đọc. Có thể quét bản sao để nhận trả sách mà không cần thẻ.</p>
+        }
+    </aside>
+
+    @* ===== Bước 2: danh sách bản sao ===== *@
+    <section class="circ__main" aria-labelledby="step2">
+        <h2 class="circ__step" id="step2">Bước 2: Quét mã vạch sách / bản sao</h2>
+
+        @if (!string.IsNullOrEmpty(flash))
+        {
+            <div class="alert alert--ok" role="status">@flash</div>
+        }
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <div class="alert alert--danger" role="alert">@Model.Error</div>
+        }
+
+        <div class="circ__scan circ__scan--wide">
+            <label class="sr-only" for="scan">Mã bản sao (Copy ID)</label>
+            <input id="scan" name="scan" value="@Model.Scan" placeholder="Quét mã vạch hoặc nhập Copy ID..."
+                   data-enter-submit="btn-add" autofocus="@(reader is not null || Model.Items.Count > 0)" />
+            <button id="btn-add" type="submit" name="op" value="add" class="btn btn--outline-muted">Thêm</button>
+            <button type="submit" name="op" value="overdue" class="btn btn--outline-muted circ__overdue">Kiểm tra quá hạn</button>
+        </div>
+
+        <div class="table-wrap circ__table">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã bản sao (Copy ID)</th>
+                        <th>Tên sách</th>
+                        <th>Loại giao dịch</th>
+                        <th class="center">Xóa</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var isReturn = item.Type == CirculationItemType.Tra;
+                        <tr>
+                            <td class="nowrap">@item.CopyId</td>
+                            <td>
+                                @item.BookTitle
+                                <div class="muted small">
+                                    @if (isReturn)
+                                    {
+                                        <text>@(item.BorrowerName is null ? "" : $"Của {item.BorrowerName} · ")Hạn trả @(item.DueDate is DateOnly d ? DisplayText.Date(d) : "")</text>
+                                        @if (item.OverdueDays > 0)
+                                        {
+                                            <span class="text-danger"> · trễ @item.OverdueDays ngày, phạt @DisplayText.Money(item.EstimatedFine)</span>
+                                        }
+                                    }
+                                    else if (item.DueDate is DateOnly due)
+                                    {
+                                        <text>Hạn trả dự kiến @DisplayText.Date(due)</text>
+                                    }
+                                </div>
+                                @if (!item.IsValid)
+                                {
+                                    <div class="small text-danger">@item.Problem</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @(isReturn ? DisplayText.Ok : DisplayText.Warn)">@(isReturn ? "Trả sách" : "Mượn sách")</span>
+                            </td>
+                            <td class="center">
+                                <button type="submit" name="remove" value="@item.CopyId" class="circ__remove"
+                                        aria-label="Bỏ @item.CopyId khỏi danh sách" title="Bỏ khỏi danh sách">x</button>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="4" class="muted center">Chưa quét bản sao nào.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="circ__actions">
+            <button type="submit" name="op" value="confirm" class="btn btn--primary circ__confirm"
+                    disabled="@(!Model.CanConfirm)">Xác nhận giao dịch</button>
+            <button type="button" class="btn btn--outline-muted" data-print disabled="@(receipt is null)"
+                    title="@(receipt is null ? "Xác nhận giao dịch trước để in biên lai" : "In biên lai giao dịch vừa xác nhận")">In biên lai</button>
+            <a class="btn btn--outline-muted" asp-action="Circulation">Hủy</a>
+        </div>
+
+        @if (Model.ReaderLoans is not null && reader is not null)
+        {
+            <div class="panel circ__loans">
+                <h3 class="panel__title">Sách đang mượn của @reader.FullName (@Model.ReaderLoans.Count cuốn)</h3>
+                <div class="table-wrap">
+                    <table class="table table--compact">
+                        <thead>
+                            <tr><th>Mã bản sao</th><th>Tên sách</th><th>Ngày hết hạn</th><th>Tình trạng</th><th>Phạt tạm tính</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var loan in Model.ReaderLoans)
+                            {
+                                <tr>
+                                    <td>@loan.CopyId</td>
+                                    <td>@loan.BookTitle</td>
+                                    <td class="@(loan.IsOverdue ? "text-danger" : "")">@DisplayText.Date(loan.DueDate)</td>
+                                    <td>
+                                        <span class="badge @(loan.IsOverdue ? DisplayText.Danger : DisplayText.Neutral)">@(loan.IsOverdue ? "Quá hạn" : "Trong hạn")</span>
+                                    </td>
+                                    <td>@DisplayText.Money(loan.OverdueFine)</td>
+                                </tr>
+                            }
+                            @if (Model.ReaderLoans.Count == 0)
+                            {
+                                <tr><td colspan="5" class="muted center">Độc giả chưa mượn cuốn nào.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </section>
+</form>
+
+@if (receipt is not null)
+{
+    <section class="panel receipt" id="receipt" aria-labelledby="receipt-title">
+        <h3 class="panel__title" id="receipt-title">Biên lai giao dịch · @DisplayText.DateTimeText(receipt.Time)</h3>
+        <dl class="info-list">
+            <dt>Thủ thư</dt><dd>@receipt.Librarian</dd>
+            @if (receipt.ReaderName is not null)
+            {
+                <dt>Độc giả</dt><dd>@receipt.ReaderName (@receipt.ReaderCode)</dd>
+            }
+        </dl>
+        <table class="table table--compact">
+            <thead><tr><th>Mã bản sao</th><th>Tên sách</th><th>Giao dịch</th><th>Hạn trả / Ngày trả</th><th>Tiền phạt</th></tr></thead>
+            <tbody>
+                @foreach (var line in receipt.Lines)
+                {
+                    <tr>
+                        <td>@line.CopyId</td>
+                        <td>@line.BookTitle</td>
+                        <td>@(line.Type == CirculationItemType.Tra ? "Trả sách" : "Mượn sách")</td>
+                        <td>@(line.DueDate is DateOnly d ? DisplayText.Date(d) : "")</td>
+                        <td>@DisplayText.Money(line.Fine)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+
+<footer class="circ__stats" aria-label="Thống kê hôm nay">
+    <span>Giao dịch hôm nay: @Model.Stats.TransactionsToday</span>
+    <span>Sách quá hạn hôm nay: @Model.Stats.OverdueCount</span>
+    <span>Tổng tiền phạt thu hôm nay: @DisplayText.Money(Model.Stats.FinesCollectedToday)</span>
+</footer>

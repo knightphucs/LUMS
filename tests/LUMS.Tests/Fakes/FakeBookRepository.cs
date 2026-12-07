@@ -41,6 +41,9 @@ public sealed class FakeBookRepository : IBookRepository
     public Task<BookTitle?> GetWithCopiesForUpdateAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(b => b.Id == id));
 
+    public Task<Copy?> GetCopyForUpdateAsync(string copyId, CancellationToken ct = default) =>
+        Task.FromResult(Items.SelectMany(b => b.Copies).FirstOrDefault(c => c.Id == copyId));
+
     public Task<IReadOnlyList<BookTitle>> GetLatestAsync(int take, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<BookTitle>>(
             Items.OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.Id).Take(take).ToList());

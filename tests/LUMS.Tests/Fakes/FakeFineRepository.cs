@@ -1,0 +1,40 @@
+using LUMS.Core.Entities;
+using LUMS.Core.Enums;
+using LUMS.Core.Interfaces.Repositories;
+
+namespace LUMS.Tests.Fakes;
+
+public sealed class FakeFineRepository : IFineRepository
+{
+    public List<Fine> Items { get; } = new();
+
+    public Task<decimal> SumCollectedAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
+        Task.FromResult(Items
+            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan && f.HandledAt >= from && f.HandledAt < to)
+            .Sum(f => f.Amount));
+
+    public Task<decimal> SumUnpaidByReaderAsync(int readerId, CancellationToken ct = default) =>
+        Task.FromResult(Items
+            .Where(f => f.ReaderId == readerId && f.PaymentStatus == PaymentStatus.ChuaThanhToan)
+            .Sum(f => f.Amount));
+
+    public Task<Fine?> GetByIdAsync(object id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(f => f.Id.Equals(id)));
+
+    public Task AddAsync(Fine entity, CancellationToken ct = default)
+    {
+        if (entity.Id == 0)
+        {
+            entity.Id = Items.Count == 0 ? 1 : Items.Max(f => f.Id) + 1;
+        }
+
+        Items.Add(entity);
+        return Task.CompletedTask;
+    }
+
+    public void Update(Fine entity)
+    {
+    }
+
+    public void Remove(Fine entity) => Items.Remove(entity);
+}

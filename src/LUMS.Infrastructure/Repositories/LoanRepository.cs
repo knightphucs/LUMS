@@ -26,6 +26,24 @@ public class LoanRepository : EfRepository<Loan>, ILoanRepository
     public Task<int> CountActiveAsync(CancellationToken ct = default) =>
         Db.Loans.CountAsync(l => l.Status != LoanStatus.DaTra, ct);
 
+    public Task<int> CountActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
+        Db.Loans.CountAsync(l => l.ReaderId == readerId && l.Status != LoanStatus.DaTra, ct);
+
+    public Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default) =>
+        Db.Loans
+            .Include(l => l.Copy).ThenInclude(c => c.BookTitle)
+            .Include(l => l.Reader)
+            .FirstOrDefaultAsync(l => l.CopyId == copyId && l.Status != LoanStatus.DaTra, ct);
+
+    public async Task<int> CountTransactionsOnAsync(DateOnly day, CancellationToken ct = default)
+    {
+        var start = day.ToDateTime(TimeOnly.MinValue);
+        var end = start.AddDays(1);
+        var borrowed = await Db.Loans.CountAsync(l => l.BorrowedAt >= start && l.BorrowedAt < end, ct);
+        var returned = await Db.Loans.CountAsync(l => l.ReturnedDate == day, ct);
+        return borrowed + returned;
+    }
+
     public Task<int> CountOverdueAsync(DateOnly today, CancellationToken ct = default) =>
         Db.Loans.CountAsync(
             l => l.Status == LoanStatus.QuaHan || (l.Status == LoanStatus.DangMuon && l.DueDate < today), ct);
