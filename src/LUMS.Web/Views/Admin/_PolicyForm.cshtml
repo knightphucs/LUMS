@@ -28,7 +28,7 @@
 
             <div class="field">
                 <label asp-for="Policy.FinePerDay"></label>
-                <input asp-for="Policy.FinePerDay" type="number" min="0" step="500" inputmode="numeric" />
+                <input asp-for="Policy.FinePerDay" type="number" min="500" max="1000000" step="500" inputmode="numeric" />
                 <span class="field__error" asp-validation-for="Policy.FinePerDay"></span>
             </div>
         </div>

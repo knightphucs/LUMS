@@ -20,7 +20,7 @@ public class PolicyForm
     public int? MaxReservations { get; set; }
 
     [Required(ErrorMessage = "Nhập mức phạt mỗi ngày.")]
-    [Range(0, 1_000_000, ErrorMessage = "Mức phạt từ 0 đến 1.000.000 đồng.")]
+    [Range(1, 1_000_000, ErrorMessage = "Mức phạt mỗi ngày phải lớn hơn 0 và không vượt quá 1.000.000 đồng.")]
     [Display(Name = "Mức phạt / ngày (VND)")]
     public decimal? FinePerDay { get; set; }
 }
