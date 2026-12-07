@@ -577,6 +577,14 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
     .footer { display: none; }
 }
 
+/* ===== Quầy Mượn/Trả (FR-02-01/02, Wireframe 04) ===== */
+.tabs--flush { margin-top: 0; }
+.tabs--flush .tabs__panel { padding-top: var(--s3); }
+.circ-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); }
+.circ-form .field { flex: 1 1 280px; max-width: 420px; margin-bottom: 0; }
+.circ-form .btn { min-height: 44px; }
+.table tr.is-new td { background: var(--c-ok-bg); }
+
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }

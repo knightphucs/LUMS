@@ -18,12 +18,53 @@ public class StaffController : Controller
     public const string BookFormIdKey = "BookFormId";
     public const string MergeSuggestionKey = "MergeSuggestion";
 
-    private readonly IBookService _books;
+    // Khoá TempData: mã bản sao vừa cho mượn, để tô sáng dòng tương ứng ở bảng sách đang mượn.
+    private const string CheckedOutCopyKey = "CheckedOutCopyId";
 
-    public StaffController(IBookService books)
+    private readonly IBookService _books;
+    private readonly ILoanService _loans;
+
+    public StaffController(IBookService books, ILoanService loans)
     {
         _books = books;
+        _loans = loans;
     }
+
+    // GET /Staff/Circulation?readerCode=&tab=muon|tra  (FR-02-01 / FR-02-02, Wireframe 04)
+    // Có readerCode → hiện thông tin Độc giả, số sách đang mượn và lý do không được mượn (nếu có).
+    public async Task<IActionResult> Circulation(string? readerCode, string? tab, CancellationToken ct)
+    {
+        if (tab == CirculationViewModel.TabCheckIn)
+        {
+            return View(new CirculationViewModel { ActiveTab = CirculationViewModel.TabCheckIn });
+        }
+
+        return View(await BuildCheckOutModelAsync(readerCode, null, null, ct));
+    }
+
+    // POST /Staff/CheckOut  (FR-02-01) — ô mã thẻ Độc giả + ô mã bản sao.
+    [HttpPost]
+    public async Task<IActionResult> CheckOut(string? readerCode, string? copyId, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _loans.CheckOutAsync(readerCode ?? string.Empty, copyId ?? string.Empty, User.GetAccountId(), ct);
+            TempData["Flash"] =
+                $"Đã cho mượn {result.CopyId} \"{result.BookTitle}\". Hạn trả: {result.DueDate:dd/MM/yyyy}.";
+            TempData[CheckedOutCopyKey] = result.CopyId;
+            // PRG: giữ Độc giả trên màn hình, ô mã bản sao trống để quét cuốn tiếp theo; F5 không mượn lại.
+            return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader.Code });
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            // Giữ nguyên dữ liệu đã nhập, hiện lý do từ chối.
+            return View(nameof(Circulation), await BuildCheckOutModelAsync(readerCode, copyId, ex.Message, ct));
+        }
+    }
+
+    // TODO FR-02-02 (Hảo): thêm [HttpPost] CheckIn(string? copyId) gọi _loans.CheckInAsync(copyId, User.GetAccountId())
+    // rồi trả về Circulation với tab = CirculationViewModel.TabCheckIn.
+
 
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=
     public async Task<IActionResult> Books(
@@ -129,6 +170,41 @@ public class StaffController : Controller
             ("Số lượng bản sao", nameof(CreateBookRequest.CopyCount))
         };
         return map.FirstOrDefault(m => ex.Message.StartsWith(m.Prefix, StringComparison.Ordinal)).Field ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Dựng model tab Mượn: tra lại Độc giả (nếu có mã) để luôn hiện số liệu mới nhất.
+    /// Lỗi tra Độc giả chỉ hiện khi chưa có lỗi khác (vd lỗi từ CheckOut).
+    /// </summary>
+    private async Task<CirculationViewModel> BuildCheckOutModelAsync(
+        string? readerCode, string? copyId, string? error, CancellationToken ct)
+    {
+        CirculationReaderDto? reader = null;
+        IReadOnlyList<LoanDto> loans = Array.Empty<LoanDto>();
+
+        if (!string.IsNullOrWhiteSpace(readerCode))
+        {
+            try
+            {
+                reader = await _loans.GetCirculationReaderAsync(readerCode, ct);
+                loans = await _loans.GetActiveLoansAsync(reader.Id, ct);
+            }
+            catch (Exception ex) when (ex is DomainException or NotFoundException)
+            {
+                error ??= ex.Message;
+            }
+        }
+
+        return new CirculationViewModel
+        {
+            ActiveTab = CirculationViewModel.TabCheckOut,
+            ReaderCode = readerCode?.Trim(),
+            CopyId = copyId?.Trim(),
+            Reader = reader,
+            ReaderLoans = loans,
+            CheckedOutCopyId = TempData[CheckedOutCopyKey] as string,
+            CheckOutError = error
+        };
     }
 
     private async Task<BookSearchViewModel> BuildBooksModelAsync(
