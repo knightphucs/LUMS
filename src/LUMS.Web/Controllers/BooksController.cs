@@ -60,9 +60,17 @@ public class BooksController : Controller
         {
             return View(await _books.GetDetailAsync(id, ct));
         }
-        catch (NotFoundException)
+        catch (NotFoundException ex)
         {
-            return NotFound();
+            // FR-01-02: sách không còn tồn tại / đã bị gỡ → trang lỗi 404 kèm thông báo riêng của sách.
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return View("~/Views/Home/Error.cshtml", new ErrorViewModel
+            {
+                Code = StatusCodes.Status404NotFound,
+                CustomHeading = "Không tìm thấy sách",
+                CustomMessage = ex.Message + " Vui lòng quay lại trang tra cứu để chọn sách khác.",
+                RequestId = HttpContext.TraceIdentifier
+            });
         }
     }
 }

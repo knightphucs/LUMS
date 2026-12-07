@@ -339,6 +339,64 @@ public class BookServiceTests
         await Assert.ThrowsAsync<DomainException>(() => CreateSut().GetMergeSuggestionAsync(isbn));
     }
 
+    // ---------- GetDetailAsync (FR-01-02) ----------
+
+    [Fact]
+    public async Task GetDetail_ExistingBook_ReturnsFullInfoAndCopiesSortedById()
+    {
+        var book = new BookTitle
+        {
+            Id = 7, Title = "Cấu trúc dữ liệu", Author = "Trần Văn A", Category = "CNTT", Isbn = "978-604-01-1234-5",
+            Description = "Giáo trình cơ bản", CoverImage = "/img/ctdl.jpg", DefaultShelf = "B-02"
+        };
+        book.Copies.Add(new Copy { Id = "LUMS-9786040112345-003", Shelf = "B-03", Status = CopyStatus.Hong });
+        book.Copies.Add(new Copy { Id = "LUMS-9786040112345-001", Shelf = "B-02", Status = CopyStatus.SanSang });
+        book.Copies.Add(new Copy { Id = "LUMS-9786040112345-002", Shelf = "B-02", Status = CopyStatus.DangDuocMuon });
+        _books.Items.Add(book);
+
+        var detail = await CreateSut().GetDetailAsync(7);
+
+        Assert.Equal(7, detail.Id);
+        Assert.Equal("Cấu trúc dữ liệu", detail.Title);
+        Assert.Equal("Trần Văn A", detail.Author);
+        Assert.Equal("CNTT", detail.Category);
+        Assert.Equal("978-604-01-1234-5", detail.Isbn);
+        Assert.Equal("Giáo trình cơ bản", detail.Description);
+        Assert.Equal("B-02", detail.Shelf);
+        Assert.Equal(3, detail.TotalCopies);
+        Assert.Equal(1, detail.AvailableCopies);
+        Assert.Equal(AvailabilityLevel.Low, detail.Availability);
+
+        Assert.Equal(
+            new[] { "LUMS-9786040112345-001", "LUMS-9786040112345-002", "LUMS-9786040112345-003" },
+            detail.Copies.Select(c => c.Id));
+        Assert.Equal(new CopyDto("LUMS-9786040112345-003", "B-03", CopyStatus.Hong), detail.Copies[2]);
+    }
+
+    [Fact]
+    public async Task GetDetail_NoAvailableCopy_IsOutOfStock()
+    {
+        AddExistingBook(3, "978-604-01-0000-3");
+        var book = _books.Items.Single();
+        book.Copies.Add(new Copy { Id = "LUMS-X-001", Shelf = "A-12", Status = CopyStatus.DangDuocMuon });
+
+        var detail = await CreateSut().GetDetailAsync(3);
+
+        Assert.Equal(0, detail.AvailableCopies);
+        Assert.Equal(AvailabilityLevel.OutOfStock, detail.Availability);
+        Assert.Single(detail.Copies);
+    }
+
+    [Fact]
+    public async Task GetDetail_UnknownId_ThrowsNotFoundWithVietnameseMessage()
+    {
+        AddExistingBook(1, "978-604-01-0000-1", "LUMS-A-001");
+
+        var ex = await Assert.ThrowsAsync<NotFoundException>(() => CreateSut().GetDetailAsync(99999));
+
+        Assert.Contains("Không tìm thấy đầu sách", ex.Message);
+    }
+
     // ---------- SearchAsync (FR-01-01) ----------
     // Lưu ý: phần lọc thật (LIKE theo tên/tác giả/ISBN, thể loại, còn/hết) chạy trong EF Core ở
     // BookRepository nên không kiểm được bằng FakeBookRepository. Các test dưới chỉ kiểm phần logic
