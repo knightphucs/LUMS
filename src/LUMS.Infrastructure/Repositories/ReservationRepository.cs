@@ -37,4 +37,12 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
                         && (r.Status == ReservationStatus.DangCho || r.Status == ReservationStatus.SanSangNhanSach))
             .OrderBy(r => r.ReservedAt)
             .ToListAsync(ct);
+
+    public Task<Reservation?> GetReadyForPickupAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>
+        Db.Reservations
+            .Where(r => r.ReaderId == readerId
+                        && r.BookTitleId == bookTitleId
+                        && r.Status == ReservationStatus.SanSangNhanSach)
+            .OrderBy(r => r.ReservedAt)
+            .FirstOrDefaultAsync(ct);
 }

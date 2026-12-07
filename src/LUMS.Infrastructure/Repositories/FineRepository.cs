@@ -19,4 +19,12 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
             .SumAsync(f => (decimal?)f.Amount, ct);
         return total ?? 0m;
     }
+
+    public async Task<decimal> SumUnpaidByReaderAsync(int readerId, CancellationToken ct = default)
+    {
+        var total = await Db.Fines.AsNoTracking()
+            .Where(f => f.ReaderId == readerId && f.PaymentStatus == PaymentStatus.ChuaThanhToan)
+            .SumAsync(f => (decimal?)f.Amount, ct);
+        return total ?? 0m;
+    }
 }

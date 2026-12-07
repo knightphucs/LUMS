@@ -23,4 +23,7 @@ public interface IBookRepository : IRepository<BookTitle>
 
     /// <summary>Lấy đầu sách kèm bản sao, CÓ tracking — dùng khi cần thêm/sửa bản sao rồi SaveChanges.</summary>
     Task<BookTitle?> GetWithCopiesForUpdateAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Lấy bản sao theo mã (Copy ID / mã vạch) kèm đầu sách, CÓ tracking — dùng ở quầy Mượn/Trả (FR-02-01/02).</summary>
+    Task<Copy?> GetCopyForUpdateAsync(string copyId, CancellationToken ct = default);
 }

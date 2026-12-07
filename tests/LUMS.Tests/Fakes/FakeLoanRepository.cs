@@ -21,6 +21,12 @@ public sealed class FakeLoanRepository : ILoanRepository
     public Task<int> CountActiveAsync(CancellationToken ct = default) =>
         Task.FromResult(Items.Count(l => l.ReturnedDate is null));
 
+    public Task<int> CountActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
+        Task.FromResult(Items.Count(l => l.ReaderId == readerId && l.ReturnedDate is null));
+
+    public Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(l => l.CopyId == copyId && l.ReturnedDate is null));
+
     public Task<int> CountOverdueAsync(DateOnly today, CancellationToken ct = default) =>
         Task.FromResult(Items.Count(l => l.ReturnedDate is null && l.DueDate < today));
 
@@ -33,6 +39,12 @@ public sealed class FakeLoanRepository : ILoanRepository
 
     public Task AddAsync(Loan entity, CancellationToken ct = default)
     {
+        // Mô phỏng cột identity: tự cấp Id tăng dần nếu chưa có.
+        if (entity.Id == 0)
+        {
+            entity.Id = Items.Count == 0 ? 1 : Items.Max(l => l.Id) + 1;
+        }
+
         Items.Add(entity);
         return Task.CompletedTask;
     }

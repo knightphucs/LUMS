@@ -83,4 +83,9 @@ public class BookRepository : EfRepository<BookTitle>, IBookRepository
         Db.BookTitles
             .Include(b => b.Copies)
             .FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    public Task<Copy?> GetCopyForUpdateAsync(string copyId, CancellationToken ct = default) =>
+        Db.Copies
+            .Include(c => c.BookTitle)
+            .FirstOrDefaultAsync(c => c.Id == copyId, ct);
 }
