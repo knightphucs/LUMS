@@ -287,17 +287,20 @@ public class LoanService : ILoanService
             .ToList();
         var newFines = ownReturns.Sum(i => i.Fine);
         var holding = info.ActiveLoanCount - ownReturns.Count;
+        // info.UnpaidFines đã gồm phạt tạm tính của cả các sách đang được trả trong giao dịch này (= newFines);
+        // phần còn lại là phiếu phạt cũ + sách quá hạn vẫn giữ lại.
+        var otherFines = info.UnpaidFines - newFines;
 
         string? problem = reader.Status switch
         {
             AccountStatus.Khoa => "Tài khoản Độc giả đang bị khóa, không thể mượn sách.",
             AccountStatus.ChoXacNhan => "Tài khoản Độc giả chưa được xác nhận, không thể mượn sách.",
-            _ when info.UnpaidFines > 0 =>
+            _ when holding >= policy.MaxBooksPerReader =>
+                $"Độc giả đã mượn tối đa {policy.MaxBooksPerReader} cuốn (đang mượn {holding}).",
+            _ when otherFines > 0 =>
                 $"Độc giả còn khoản phạt chưa thanh toán: {FormatMoney(info.UnpaidFines)}. Vui lòng thanh toán trước khi mượn.",
             _ when newFines > 0 =>
                 $"Trả trễ hạn trong giao dịch này phát sinh phạt {FormatMoney(newFines)}. Vui lòng thanh toán trước khi mượn.",
-            _ when holding >= policy.MaxBooksPerReader =>
-                $"Độc giả đã mượn tối đa {policy.MaxBooksPerReader} cuốn (đang mượn {holding}).",
             _ => null
         };
 
@@ -415,8 +418,14 @@ public class LoanService : ILoanService
     private async Task<CirculationReaderDto> BuildReaderDtoAsync(
         Account reader, PolicyConfiguration policy, CancellationToken ct)
     {
-        var active = await _loans.CountActiveByReaderAsync(reader.Id, ct);
-        var unpaid = await _fines.SumUnpaidByReaderAsync(reader.Id, ct);
+        var loans = await _loans.GetActiveByReaderAsync(reader.Id, ct);
+        var active = loans.Count;
+        // Phạt chưa thanh toán = phiếu phạt đã lập + phạt tạm tính của sách đang giữ quá hạn (cùng cách tính với
+        // trang "Sách đang mượn"). Phiếu phạt chỉ được lập khi trả sách, nên nếu chỉ đếm phiếu thì Độc giả giữ sách
+        // quá hạn vẫn mượn thêm được.
+        var today = _clock.Today;
+        var accruing = loans.Sum(l => l.GetOverdueDays(today) * policy.FinePerDay);
+        var unpaid = await _fines.SumUnpaidByReaderAsync(reader.Id, ct) + accruing;
 
         string? blocked = reader.Status switch
         {
