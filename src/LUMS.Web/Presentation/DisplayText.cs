@@ -95,6 +95,18 @@ public static class DisplayText
     public static string Money(decimal amount) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N0}", amount).Replace(',', '.') + "đ";
 
+    /// <summary>Chữ viết tắt cho avatar: chữ đầu của họ và tên ("Nguyễn Văn A" → "NA").</summary>
+    public static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
+        };
+    }
+
     public static string Date(DateOnly date) => date.ToString("dd/MM/yyyy");
 
     public static string DateTimeText(DateTime value) => value.ToString("dd/MM/yyyy HH:mm");

@@ -98,6 +98,12 @@ public class LoanService : ILoanService
         return new RenewLoanResult(loan.Id, loan.DueDate, loan.RenewalCount);
     }
 
+    // ===================== Quầy Mượn/Trả (FR-02-01 / FR-02-02, Wireframe 04) =====================
+    //
+    // Thủ thư quét thẻ Độc giả rồi quét nhiều bản sao vào một danh sách chờ. Mỗi bản sao tự được xếp loại:
+    // đang có khoản mượn mở → "Trả sách", ngược lại → "Mượn sách". BuildPlanAsync kiểm tra toàn bộ danh sách
+    // (dùng chung cho xem trước và xác nhận); ProcessCirculationAsync thực hiện tất cả rồi lưu đúng 1 lần.
+
     public async Task<CirculationReaderDto> GetCirculationReaderAsync(string readerCode, CancellationToken ct = default)
     {
         var reader = await FindReaderAsync(readerCode, ct);
@@ -105,92 +111,287 @@ public class LoanService : ILoanService
         return await BuildReaderDtoAsync(reader, policy, ct);
     }
 
+    public async Task<CirculationPreviewDto> PreviewCirculationAsync(
+        string? readerCode, IReadOnlyList<string> copyIds, CancellationToken ct = default)
+    {
+        var plan = await BuildPlanAsync(readerCode, copyIds, requireReader: false, ct);
+        return new CirculationPreviewDto(plan.ReaderInfo, plan.Items.Select(ToDto).ToList());
+    }
+
+    public async Task<CirculationResultDto> ProcessCirculationAsync(
+        string? readerCode, IReadOnlyList<string> copyIds, int librarianId, CancellationToken ct = default)
+    {
+        var plan = await BuildPlanAsync(readerCode, copyIds, requireReader: false, ct);
+        if (plan.Items.Count == 0)
+        {
+            throw new DomainException("Chưa quét bản sao nào.");
+        }
+
+        var blocked = plan.Items.FirstOrDefault(i => i.Problem is not null);
+        if (blocked is not null)
+        {
+            throw new DomainException(blocked.Problem!);
+        }
+
+        return await ExecutePlanAsync(plan, librarianId, ct);
+    }
+
     public async Task<CheckOutResult> CheckOutAsync(
         string readerCode, string copyId, int librarianId, CancellationToken ct = default)
     {
-        var normalizedCopyId = copyId?.Trim() ?? string.Empty;
-        if (normalizedCopyId.Length == 0)
+        if (string.IsNullOrWhiteSpace(copyId))
         {
             throw new DomainException("Vui lòng quét hoặc nhập mã bản sao.");
         }
 
-        // 1. Độc giả: tồn tại, đang hoạt động, chưa mượn đủ, không nợ phạt.
-        var reader = await FindReaderAsync(readerCode, ct);
-        var policy = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
-        var readerInfo = await BuildReaderDtoAsync(reader, policy, ct);
-        if (readerInfo.BlockedReason is not null)
+        var plan = await BuildPlanAsync(readerCode, new[] { copyId }, requireReader: true, ct);
+        var item = plan.Items.Single();
+        if (item.NotFound)
         {
-            throw new DomainException(readerInfo.BlockedReason);
+            throw new NotFoundException(item.Problem!);
         }
 
-        // 2. Bản sao: phải "Sẵn sàng", hoặc "Đang giữ chỗ" cho chính Độc giả này.
-        var copy = await _books.GetCopyForUpdateAsync(normalizedCopyId, ct)
-                   ?? throw new NotFoundException($"Không tìm thấy bản sao có mã \"{normalizedCopyId}\".");
+        if (item.Type == CirculationItemType.Tra)
+        {
+            throw new DomainException($"Bản sao {item.CopyId} đang được mượn, chưa được trả.");
+        }
 
-        Reservation? pickup = null;
+        if (item.Problem is not null)
+        {
+            throw new DomainException(item.Problem);
+        }
+
+        var result = await ExecutePlanAsync(plan, librarianId, ct);
+        return result.CheckOuts.Single();
+    }
+
+    public async Task<CheckInResult> CheckInAsync(string copyId, int librarianId, CancellationToken ct = default)
+    {
+        var code = copyId?.Trim() ?? string.Empty;
+        if (code.Length == 0)
+        {
+            throw new DomainException("Vui lòng quét hoặc nhập mã bản sao.");
+        }
+
+        var loan = await _loans.GetOpenByCopyAsync(code, ct)
+                   ?? throw new NotFoundException($"Bản sao \"{code}\" không có khoản mượn nào đang mở.");
+        var policy = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
+
+        var result = await CheckInCoreAsync(loan, policy, librarianId, ct);
+        await _uow.SaveChangesAsync(ct);
+        return result;
+    }
+
+    public async Task<CirculationStatsDto> GetCirculationStatsAsync(CancellationToken ct = default)
+    {
+        var today = _clock.Today;
+        var start = today.ToDateTime(TimeOnly.MinValue);
+        return new CirculationStatsDto(
+            await _loans.CountTransactionsOnAsync(today, ct),
+            await _loans.CountOverdueAsync(today, ct),
+            await _fines.SumCollectedAsync(start, start.AddDays(1), ct));
+    }
+
+    /// <summary>
+    /// FR-02-02 (Hảo): ghi nhận trả MỘT khoản mượn, KHÔNG gọi SaveChanges (người gọi lưu chung một lần).
+    /// Cần làm: loan.Status = DaTra, loan.ReturnedDate = hôm nay; bản sao → DangGiuCho nếu đầu sách có người đặt trước
+    /// (lượt đầu hàng chờ chuyển SanSangNhanSach), ngược lại SanSang; trễ hạn → _fines.AddAsync(Fine TreHan,
+    /// Amount = số ngày trễ × FinePerDay, ChuaThanhToan); ghi SystemLog; trả về CheckInResult.
+    /// Khi chưa hiện thực, quầy Mượn/Trả báo "chưa hỗ trợ" cho dòng "Trả sách" và không lưu gì.
+    /// </summary>
+    private Task<CheckInResult> CheckInCoreAsync(Loan loan, PolicyConfiguration policy, int librarianId, CancellationToken ct)
+    {
+        throw new NotImplementedException("Chức năng trả sách (FR-02-02) đang được phát triển.");
+    }
+
+    private async Task<Plan> BuildPlanAsync(
+        string? readerCode, IReadOnlyList<string> copyIds, bool requireReader, CancellationToken ct)
+    {
+        var reader = requireReader || !string.IsNullOrWhiteSpace(readerCode)
+            ? await FindReaderAsync(readerCode ?? string.Empty, ct)
+            : null;
+        var policy = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
+        var today = _clock.Today;
+
+        var items = new List<PlanItem>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in copyIds)
+        {
+            var id = raw?.Trim() ?? string.Empty;
+            if (id.Length == 0 || !seen.Add(id))
+            {
+                continue; // bỏ ô trống và mã quét trùng
+            }
+
+            var copy = await _books.GetCopyForUpdateAsync(id, ct);
+            if (copy is null)
+            {
+                items.Add(new PlanItem
+                {
+                    CopyId = id, NotFound = true, Type = CirculationItemType.Muon,
+                    Problem = $"Không tìm thấy bản sao có mã \"{id}\"."
+                });
+                continue;
+            }
+
+            var item = new PlanItem { CopyId = copy.Id, Copy = copy, BookTitle = copy.BookTitle?.Title ?? string.Empty };
+            var openLoan = await _loans.GetOpenByCopyAsync(copy.Id, ct);
+            if (openLoan is not null)
+            {
+                item.Type = CirculationItemType.Tra;
+                item.OpenLoan = openLoan;
+                item.DueDate = openLoan.DueDate;
+                item.BorrowerName = openLoan.Reader?.FullName;
+                item.OverdueDays = openLoan.GetOverdueDays(today);
+                item.Fine = item.OverdueDays * policy.FinePerDay;
+            }
+            else
+            {
+                item.Type = CirculationItemType.Muon;
+                item.DueDate = today.AddDays(policy.MaxLoanDays);
+                if (reader is null)
+                {
+                    item.Problem = "Quét thẻ Độc giả trước khi cho mượn.";
+                }
+                else
+                {
+                    (item.Problem, item.Pickup) = await CheckCopyBorrowableAsync(copy, reader, ct);
+                }
+            }
+
+            items.Add(item);
+        }
+
+        CirculationReaderDto? readerInfo = null;
+        if (reader is not null)
+        {
+            readerInfo = await BuildReaderDtoAsync(reader, policy, ct);
+            ApplyReaderRules(items, reader, readerInfo, policy);
+        }
+
+        return new Plan(reader, readerInfo, policy, items);
+    }
+
+    /// <summary>Quy định theo Độc giả cho các dòng "Mượn sách" (trả sách trong cùng giao dịch được tính vào).</summary>
+    private static void ApplyReaderRules(
+        List<PlanItem> items, Account reader, CirculationReaderDto info, PolicyConfiguration policy)
+    {
+        var borrow = items.Where(i => i.Type == CirculationItemType.Muon && i.Problem is null).ToList();
+        if (borrow.Count == 0)
+        {
+            return;
+        }
+
+        var ownReturns = items
+            .Where(i => i.Type == CirculationItemType.Tra && i.OpenLoan!.ReaderId == reader.Id)
+            .ToList();
+        var newFines = ownReturns.Sum(i => i.Fine);
+        var holding = info.ActiveLoanCount - ownReturns.Count;
+
+        string? problem = reader.Status switch
+        {
+            AccountStatus.Khoa => "Tài khoản Độc giả đang bị khóa, không thể mượn sách.",
+            AccountStatus.ChoXacNhan => "Tài khoản Độc giả chưa được xác nhận, không thể mượn sách.",
+            _ when info.UnpaidFines > 0 =>
+                $"Độc giả còn khoản phạt chưa thanh toán: {FormatMoney(info.UnpaidFines)}. Vui lòng thanh toán trước khi mượn.",
+            _ when newFines > 0 =>
+                $"Trả trễ hạn trong giao dịch này phát sinh phạt {FormatMoney(newFines)}. Vui lòng thanh toán trước khi mượn.",
+            _ when holding >= policy.MaxBooksPerReader =>
+                $"Độc giả đã mượn tối đa {policy.MaxBooksPerReader} cuốn (đang mượn {holding}).",
+            _ => null
+        };
+
+        if (problem is not null)
+        {
+            borrow.ForEach(i => i.Problem = problem);
+            return;
+        }
+
+        var remaining = policy.MaxBooksPerReader - holding;
+        foreach (var item in borrow.Skip(remaining))
+        {
+            item.Problem = $"Vượt số sách được mượn: Độc giả chỉ được mượn thêm {remaining} cuốn (tối đa {policy.MaxBooksPerReader}).";
+        }
+    }
+
+    /// <summary>Bản sao phải "Sẵn sàng", hoặc "Đang giữ chỗ" cho chính Độc giả (kèm lượt đặt trước để hoàn tất).</summary>
+    private async Task<(string? Problem, Reservation? Pickup)> CheckCopyBorrowableAsync(
+        Copy copy, Account reader, CancellationToken ct)
+    {
         switch (copy.Status)
         {
             case CopyStatus.SanSang:
-                break;
+                return (null, null);
             case CopyStatus.DangGiuCho:
-                pickup = await _reservations.GetReadyForPickupAsync(reader.Id, copy.BookTitleId, ct)
-                         ?? throw new DomainException($"Bản sao {copy.Id} đang được giữ chỗ cho Độc giả khác.");
-                break;
+                var pickup = await _reservations.GetReadyForPickupAsync(reader.Id, copy.BookTitleId, ct);
+                return pickup is null
+                    ? ($"Bản sao {copy.Id} đang được giữ chỗ cho Độc giả khác.", null)
+                    : (null, pickup);
             case CopyStatus.DangDuocMuon:
-                throw new DomainException($"Bản sao {copy.Id} đang được mượn, chưa được trả.");
+                return ($"Bản sao {copy.Id} đang được mượn, chưa được trả.", null);
             case CopyStatus.Hong:
-                throw new DomainException($"Bản sao {copy.Id} đang ở trạng thái hỏng, không thể cho mượn.");
+                return ($"Bản sao {copy.Id} đang ở trạng thái hỏng, không thể cho mượn.", null);
             case CopyStatus.Mat:
-                throw new DomainException($"Bản sao {copy.Id} đã được báo mất, không thể cho mượn.");
+                return ($"Bản sao {copy.Id} đã được báo mất, không thể cho mượn.", null);
             default:
-                throw new DomainException($"Bản sao {copy.Id} không sẵn sàng để cho mượn.");
+                return ($"Bản sao {copy.Id} không sẵn sàng để cho mượn.", null);
+        }
+    }
+
+    /// <summary>Thực hiện kế hoạch đã hợp lệ: trả trước, mượn sau; SaveChanges đúng 1 lần (một giao dịch, NFR-04).</summary>
+    private async Task<CirculationResultDto> ExecutePlanAsync(Plan plan, int librarianId, CancellationToken ct)
+    {
+        var checkIns = new List<CheckInResult>();
+        foreach (var item in plan.Items.Where(i => i.Type == CirculationItemType.Tra))
+        {
+            checkIns.Add(await CheckInCoreAsync(item.OpenLoan!, plan.Policy, librarianId, ct));
         }
 
-        // 3. Ghi nhận: tạo khoản mượn, cập nhật bản sao (+ đặt trước), ghi nhật ký — lưu 1 lần (một giao dịch, NFR-04).
-        var loan = new Loan
+        var created = new List<(Loan Loan, PlanItem Item)>();
+        foreach (var item in plan.Items.Where(i => i.Type == CirculationItemType.Muon))
         {
-            CopyId = copy.Id,
-            Copy = copy,
-            ReaderId = reader.Id,
-            LibrarianId = librarianId,
-            BorrowedAt = _clock.Now,
-            DueDate = _clock.Today.AddDays(policy.MaxLoanDays),
-            RenewalCount = 0,
-            Status = LoanStatus.DangMuon
-        };
-        await _loans.AddAsync(loan, ct);
+            var reader = plan.Reader!;
+            var copy = item.Copy!;
+            var loan = new Loan
+            {
+                CopyId = copy.Id,
+                Copy = copy,
+                ReaderId = reader.Id,
+                LibrarianId = librarianId,
+                BorrowedAt = _clock.Now,
+                DueDate = item.DueDate!.Value,
+                RenewalCount = 0,
+                Status = LoanStatus.DangMuon
+            };
+            await _loans.AddAsync(loan, ct);
 
-        copy.Status = CopyStatus.DangDuocMuon;
-        if (pickup is not null)
-        {
-            pickup.Status = ReservationStatus.DaHoanTat;
+            copy.Status = CopyStatus.DangDuocMuon;
+            if (item.Pickup is not null)
+            {
+                item.Pickup.Status = ReservationStatus.DaHoanTat;
+            }
+
+            await _logs.AddAsync(new SystemLog
+            {
+                AccountId = librarianId,
+                Action = $"Cho Độc giả {reader.Code} mượn sách {copy.Id}, hạn trả {loan.DueDate:dd/MM/yyyy}",
+                RelatedObject = $"Copy:{copy.Id}",
+                Timestamp = _clock.Now
+            }, ct);
+            created.Add((loan, item));
         }
-
-        await _logs.AddAsync(new SystemLog
-        {
-            AccountId = librarianId,
-            Action = $"Cho Độc giả {reader.Code} mượn sách {copy.Id}, hạn trả {loan.DueDate:dd/MM/yyyy}",
-            RelatedObject = $"Copy:{copy.Id}",
-            Timestamp = _clock.Now
-        }, ct);
 
         await _uow.SaveChangesAsync(ct);
 
-        return new CheckOutResult(
-            loan.Id,
-            copy.Id,
-            copy.BookTitle?.Title ?? string.Empty,
-            loan.DueDate,
-            readerInfo with { ActiveLoanCount = readerInfo.ActiveLoanCount + 1 });
+        var readerAfter = plan.Reader is null ? null : await BuildReaderDtoAsync(plan.Reader, plan.Policy, ct);
+        var checkOuts = created
+            .Select(c => new CheckOutResult(c.Loan.Id, c.Item.CopyId, c.Item.BookTitle, c.Loan.DueDate, readerAfter!))
+            .ToList();
+        return new CirculationResultDto(readerAfter, checkOuts, checkIns);
     }
 
-    public Task<CheckInResult> CheckInAsync(string copyId, int librarianId, CancellationToken ct = default)
-    {
-        // FR-02-02 (Hảo): dùng _loans.GetOpenByCopyAsync(copyId) → loan.Status = DaTra, ReturnedDate = hôm nay;
-        // bản sao → DangGiuCho nếu có người đặt trước, ngược lại SanSang; trễ hạn → _fines.AddAsync(Fine TreHan,
-        // Amount = số ngày trễ × FinePerDay); ghi SystemLog; _uow.SaveChangesAsync đúng 1 lần.
-        throw new NotImplementedException("Chức năng trả sách (FR-02-02) đang được phát triển.");
-    }
+    private static CirculationItemDto ToDto(PlanItem i) => new(
+        i.CopyId, i.BookTitle, i.Type, i.DueDate, i.BorrowerName, i.OverdueDays, i.Fine, i.Problem, !i.NotFound);
 
     /// <summary>Tìm tài khoản Độc giả theo mã thẻ / email; không có hoặc không phải Độc giả → NotFound.</summary>
     private async Task<Account> FindReaderAsync(string readerCode, CancellationToken ct)
@@ -210,6 +411,7 @@ public class LoanService : ILoanService
         return reader;
     }
 
+    /// <summary>Thông tin thẻ Độc giả; BlockedReason là lý do chung (chưa tính danh sách đang quét).</summary>
     private async Task<CirculationReaderDto> BuildReaderDtoAsync(
         Account reader, PolicyConfiguration policy, CancellationToken ct)
     {
@@ -235,4 +437,23 @@ public class LoanService : ILoanService
     /// <summary>Định dạng tiền kiểu Việt Nam (12.000đ), không phụ thuộc culture của máy chủ.</summary>
     private static string FormatMoney(decimal amount) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N0}", amount).Replace(',', '.') + "đ";
+
+    private sealed record Plan(
+        Account? Reader, CirculationReaderDto? ReaderInfo, PolicyConfiguration Policy, List<PlanItem> Items);
+
+    private sealed class PlanItem
+    {
+        public string CopyId { get; init; } = string.Empty;
+        public string BookTitle { get; init; } = string.Empty;
+        public Copy? Copy { get; init; }
+        public bool NotFound { get; init; }
+        public CirculationItemType Type { get; set; }
+        public Loan? OpenLoan { get; set; }
+        public Reservation? Pickup { get; set; }
+        public DateOnly? DueDate { get; set; }
+        public string? BorrowerName { get; set; }
+        public int OverdueDays { get; set; }
+        public decimal Fine { get; set; }
+        public string? Problem { get; set; }
+    }
 }

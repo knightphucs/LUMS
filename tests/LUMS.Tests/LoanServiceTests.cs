@@ -480,4 +480,176 @@ public class LoanServiceTests
         Assert.False(info.CanBorrow);
         Assert.Contains("phạt", info.BlockedReason);
     }
+
+    // ===== Quầy Mượn/Trả: danh sách chờ (Wireframe 04) =====
+
+    /// <summary>Khoản mượn đang mở của một bản sao có trong kho (để quét ra dòng "Trả sách").</summary>
+    private Loan AddOpenLoan(int id, Copy copy, int dueInDays, Account reader)
+    {
+        copy.Status = CopyStatus.DangDuocMuon;
+        var loan = new Loan
+        {
+            Id = id,
+            CopyId = copy.Id,
+            Copy = copy,
+            ReaderId = reader.Id,
+            Reader = reader,
+            BorrowedAt = _clock.Now.AddDays(dueInDays - 14),
+            DueDate = _clock.Today.AddDays(dueInDays),
+            Status = dueInDays < 0 ? LoanStatus.QuaHan : LoanStatus.DangMuon
+        };
+        _loans.Items.Add(loan);
+        return loan;
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_ClassifiesBorrowAndReturnRows()
+    {
+        UsePolicy(maxLoanDays: 10);
+        AddReader();
+        var other = AddReader(id: 77, code: "22300999"); // người khác mang sách trả hộ
+        AddCopy("LUMS-A-001");
+        var borrowed = AddCopy("LUMS-A-002");
+        AddOpenLoan(id: 50, borrowed, dueInDays: -3, other);
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" });
+
+        var borrow = preview.Items.Single(i => i.CopyId == "LUMS-A-001");
+        Assert.Equal(CirculationItemType.Muon, borrow.Type);
+        Assert.Equal(_clock.Today.AddDays(10), borrow.DueDate);
+        Assert.True(borrow.IsValid);
+
+        var giveBack = preview.Items.Single(i => i.CopyId == "LUMS-A-002");
+        Assert.Equal(CirculationItemType.Tra, giveBack.Type);
+        Assert.Equal(3, giveBack.OverdueDays);
+        Assert.Equal(15000m, giveBack.EstimatedFine);
+        Assert.Equal("Nguyễn Văn An", giveBack.BorrowerName);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_LateReturnInSameCart_BlocksBorrowRows()
+    {
+        var reader = AddReader();
+        AddCopy("LUMS-A-001");
+        AddOpenLoan(id: 50, AddCopy("LUMS-A-002"), dueInDays: -2, reader);
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-002", "LUMS-A-001" });
+
+        Assert.Contains("phát sinh phạt", preview.Items.Single(i => i.CopyId == "LUMS-A-001").Problem);
+        Assert.False(preview.CanConfirm);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_WithoutReader_ReturnRowsOkButBorrowRowsNeedCard()
+    {
+        var other = AddReader(id: 77, code: "22300999");
+        AddCopy("LUMS-A-001");
+        AddOpenLoan(id: 50, AddCopy("LUMS-A-002"), dueInDays: 2, other);
+
+        var preview = await CreateSut().PreviewCirculationAsync(null, new[] { "LUMS-A-001", "LUMS-A-002" });
+
+        Assert.Null(preview.Reader);
+        Assert.Contains("Quét thẻ Độc giả", preview.Items.Single(i => i.CopyId == "LUMS-A-001").Problem);
+        Assert.True(preview.Items.Single(i => i.CopyId == "LUMS-A-002").IsValid);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_MarksRowsBeyondRemainingQuota()
+    {
+        UsePolicy(maxBooks: 2);
+        AddReader();
+        AddLoan(id: 1, dueInDays: 5);
+        AddCopy("LUMS-A-001");
+        AddCopy("LUMS-A-002");
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" });
+
+        Assert.True(preview.Items[0].IsValid);
+        Assert.Contains("mượn thêm 1 cuốn", preview.Items[1].Problem);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_OnTimeReturnInSameCart_FreesQuota()
+    {
+        UsePolicy(maxBooks: 1);
+        var reader = AddReader();
+        AddOpenLoan(id: 50, AddCopy("LUMS-A-002"), dueInDays: 3, reader);
+        AddCopy("LUMS-A-001");
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-002", "LUMS-A-001" });
+
+        Assert.True(preview.CanConfirm);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_UnknownCopy_FlaggedAndDuplicatesIgnored()
+    {
+        AddReader();
+        AddCopy("LUMS-A-001");
+
+        var preview = await CreateSut().PreviewCirculationAsync(
+            ReaderCode, new[] { "LUMS-A-001", " lums-a-001 ", "LUMS-KHONG-CO" });
+
+        Assert.Equal(2, preview.Items.Count);
+        var missing = preview.Items.Single(i => i.CopyId == "LUMS-KHONG-CO");
+        Assert.False(missing.CopyExists);
+        Assert.False(missing.IsValid);
+    }
+
+    [Fact]
+    public async Task ProcessCirculationAsync_BorrowsAllRowsAndSavesOnce()
+    {
+        AddReader();
+        var c1 = AddCopy("LUMS-A-001");
+        var c2 = AddCopy("LUMS-A-002");
+
+        var result = await CreateSut().ProcessCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" }, LibrarianId);
+
+        Assert.Equal(2, result.CheckOuts.Count);
+        Assert.Equal(2, result.Reader!.ActiveLoanCount);
+        Assert.All(new[] { c1, c2 }, c => Assert.Equal(CopyStatus.DangDuocMuon, c.Status));
+        Assert.Equal(2, _logs.Items.Count);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task ProcessCirculationAsync_WhenAnyRowInvalid_SavesNothing()
+    {
+        AddReader();
+        var ok = AddCopy("LUMS-A-001");
+        AddCopy("LUMS-A-002", CopyStatus.Hong);
+
+        await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().ProcessCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" }, LibrarianId));
+
+        Assert.Equal(CopyStatus.SanSang, ok.Status);
+        Assert.Empty(_loans.Items);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task ProcessCirculationAsync_EmptyCart_Throws()
+    {
+        AddReader();
+
+        await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().ProcessCirculationAsync(ReaderCode, Array.Empty<string>(), LibrarianId));
+    }
+
+    [Fact]
+    public async Task GetCirculationStatsAsync_CountsTodayTransactionsOverdueAndCollectedFines()
+    {
+        AddLoan(id: 1, dueInDays: 14);  // mượn hôm nay
+        AddLoan(id: 2, dueInDays: -1);  // quá hạn
+        _loans.Items.Add(new Loan { Id = 3, BorrowedAt = _clock.Now.AddDays(-20), ReturnedDate = _clock.Today, Status = LoanStatus.DaTra });
+        _fines.Items.Add(new Fine { Amount = 20000m, PaymentStatus = PaymentStatus.DaThanhToan, HandledAt = _clock.Now });
+        _fines.Items.Add(new Fine { Amount = 9000m, PaymentStatus = PaymentStatus.DaThanhToan, HandledAt = _clock.Now.AddDays(-1) });
+
+        var stats = await CreateSut().GetCirculationStatsAsync();
+
+        Assert.Equal(2, stats.TransactionsToday);
+        Assert.Equal(1, stats.OverdueCount);
+        Assert.Equal(20000m, stats.FinesCollectedToday);
+    }
 }

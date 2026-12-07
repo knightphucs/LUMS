@@ -59,3 +59,43 @@ public record CheckInResult(
     int OverdueDays,
     decimal FineAmount,
     CopyStatus NewCopyStatus);
+
+/// <summary>Loại giao dịch của một dòng trong danh sách quét ở quầy (Wireframe 04).</summary>
+public enum CirculationItemType
+{
+    Muon,
+    Tra
+}
+
+/// <summary>
+/// Một bản sao trong danh sách chờ xác nhận. Mượn: <see cref="DueDate"/> là hạn trả dự kiến.
+/// Trả: <see cref="DueDate"/> là hạn cũ, kèm số ngày trễ và tiền phạt tạm tính. <see cref="Problem"/> khác null = không xử lý được.
+/// </summary>
+public record CirculationItemDto(
+    string CopyId,
+    string BookTitle,
+    CirculationItemType Type,
+    DateOnly? DueDate,
+    string? BorrowerName,
+    int OverdueDays,
+    decimal EstimatedFine,
+    string? Problem,
+    bool CopyExists = true)
+{
+    public bool IsValid => Problem is null;
+}
+
+/// <summary>Xem trước cả danh sách quét (chưa lưu gì).</summary>
+public record CirculationPreviewDto(CirculationReaderDto? Reader, IReadOnlyList<CirculationItemDto> Items)
+{
+    public bool CanConfirm => Items.Count > 0 && Items.All(i => i.IsValid);
+}
+
+/// <summary>Kết quả sau khi "Xác nhận giao dịch".</summary>
+public record CirculationResultDto(
+    CirculationReaderDto? Reader,
+    IReadOnlyList<CheckOutResult> CheckOuts,
+    IReadOnlyList<CheckInResult> CheckIns);
+
+/// <summary>Thanh thống kê cuối màn hình quầy.</summary>
+public record CirculationStatsDto(int TransactionsToday, int OverdueCount, decimal FinesCollectedToday);

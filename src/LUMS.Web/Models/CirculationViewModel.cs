@@ -2,30 +2,40 @@ using LUMS.Core.Dtos;
 
 namespace LUMS.Web.Models;
 
-/// <summary>Trang quầy Mượn/Trả (Wireframe 04): tab Mượn (FR-02-01) và tab Trả (FR-02-02).</summary>
+/// <summary>
+/// Màn hình quầy Mượn/Trả (Wireframe 04): trái là thẻ Độc giả (Bước 1), phải là danh sách bản sao đã quét (Bước 2)
+/// chờ "Xác nhận giao dịch". Danh sách được giữ trong các ô ẩn <c>copyIds</c> của form (không lưu phía server).
+/// </summary>
 public class CirculationViewModel
 {
-    public const string TabCheckOut = "muon";
-    public const string TabCheckIn = "tra";
-
-    /// <summary>Tab đang mở: <see cref="TabCheckOut"/> hoặc <see cref="TabCheckIn"/>.</summary>
-    public string ActiveTab { get; init; } = TabCheckOut;
-
-    // --- Tab Mượn ---
     public string? ReaderCode { get; init; }
-    public string? CopyId { get; init; }
 
-    /// <summary>Độc giả vừa quét mã thẻ (null khi chưa quét hoặc không tìm thấy).</summary>
+    /// <summary>Độc giả đã quét thẻ (null khi chưa quét / không tìm thấy — vẫn nhận trả sách được).</summary>
     public CirculationReaderDto? Reader { get; init; }
 
-    /// <summary>Sách Độc giả đang mượn (kể cả cuốn vừa cho mượn).</summary>
-    public IReadOnlyList<LoanDto> ReaderLoans { get; init; } = Array.Empty<LoanDto>();
+    public IReadOnlyList<CirculationItemDto> Items { get; init; } = Array.Empty<CirculationItemDto>();
 
-    /// <summary>Mã bản sao vừa cho mượn thành công (tô sáng dòng có ngày hết hạn mới).</summary>
-    public string? CheckedOutCopyId { get; init; }
+    public bool CanConfirm { get; init; }
 
-    /// <summary>Lý do từ chối / lỗi của tab Mượn.</summary>
-    public string? CheckOutError { get; init; }
+    /// <summary>Giá trị ô quét bản sao được giữ lại khi quét lỗi.</summary>
+    public string? Scan { get; init; }
 
-    public bool IsCheckIn => ActiveTab == TabCheckIn;
+    public string? Error { get; init; }
+
+    /// <summary>Sách đang mượn của Độc giả — chỉ có khi bấm "Kiểm tra quá hạn".</summary>
+    public IReadOnlyList<LoanDto>? ReaderLoans { get; init; }
+
+    /// <summary>Biên lai của giao dịch vừa xác nhận (để xem và "In biên lai").</summary>
+    public CirculationReceipt? Receipt { get; init; }
+
+    public CirculationStatsDto Stats { get; init; } = new(0, 0, 0m);
 }
+
+public record CirculationReceipt(
+    DateTime Time,
+    string Librarian,
+    string? ReaderName,
+    string? ReaderCode,
+    IReadOnlyList<CirculationReceiptLine> Lines);
+
+public record CirculationReceiptLine(string CopyId, string BookTitle, CirculationItemType Type, DateOnly? DueDate, decimal Fine);

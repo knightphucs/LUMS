@@ -20,6 +20,9 @@ public interface ILoanRepository : IRepository<Loan>
     /// </summary>
     Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default);
 
+    /// <summary>Số giao dịch trong ngày: khoản mượn tạo trong ngày + khoản mượn được trả trong ngày.</summary>
+    Task<int> CountTransactionsOnAsync(DateOnly day, CancellationToken ct = default);
+
     Task<int> CountOverdueAsync(DateOnly today, CancellationToken ct = default);
 
     Task<IReadOnlyList<MonthlyLoanCount>> CountBorrowedPerMonthAsync(DateTime from, CancellationToken ct = default);

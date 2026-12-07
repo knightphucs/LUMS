@@ -15,14 +15,32 @@ public interface ILoanService
     Task<CirculationReaderDto> GetCirculationReaderAsync(string readerCode, CancellationToken ct = default);
 
     /// <summary>
+    /// Quầy Mượn/Trả (Wireframe 04): xem trước danh sách bản sao đã quét — mỗi dòng tự xếp "Mượn sách"/"Trả sách"
+    /// và kèm lý do nếu không xử lý được. Không lưu gì. readerCode có thể trống (chỉ trả sách).
+    /// </summary>
+    Task<CirculationPreviewDto> PreviewCirculationAsync(
+        string? readerCode, IReadOnlyList<string> copyIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// "Xác nhận giao dịch": thực hiện cả danh sách (trả trước, mượn sau) và lưu đúng 1 lần. Có dòng không hợp lệ
+    /// → <c>DomainException</c>, không lưu gì.
+    /// </summary>
+    Task<CirculationResultDto> ProcessCirculationAsync(
+        string? readerCode, IReadOnlyList<string> copyIds, int librarianId, CancellationToken ct = default);
+
+    /// <summary>Thống kê hôm nay cho thanh cuối màn hình quầy: số giao dịch, sách quá hạn, tiền phạt đã thu.</summary>
+    Task<CirculationStatsDto> GetCirculationStatsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// FR-02-01: Thủ thư cho Độc giả mượn một bản sao. Vi phạm quy định → <c>DomainException</c> (thông báo tiếng Việt
     /// hiện thẳng cho thủ thư); không tìm thấy Độc giả / bản sao → <c>NotFoundException</c>. Lưu đúng 1 lần.
     /// </summary>
     Task<CheckOutResult> CheckOutAsync(string readerCode, string copyId, int librarianId, CancellationToken ct = default);
 
     /// <summary>
-    /// FR-02-02 (Hảo): nhận trả một bản sao theo mã. Bản sao về "Sẵn sàng" hoặc "Đang giữ chỗ" nếu có người đặt trước;
-    /// trễ hạn → tạo phiếu phạt theo <c>FinePerDay</c>. Lưu đúng 1 lần.
+    /// FR-02-02: nhận trả một bản sao theo mã. Bản sao về "Sẵn sàng" hoặc "Đang giữ chỗ" nếu có người đặt trước;
+    /// trễ hạn → tạo phiếu phạt theo <c>FinePerDay</c>. Lưu đúng 1 lần. Logic nằm ở <c>LoanService.CheckInCoreAsync</c>
+    /// (Hảo hiện thực) — dùng chung cho quầy Mượn/Trả.
     /// </summary>
     Task<CheckInResult> CheckInAsync(string copyId, int librarianId, CancellationToken ct = default);
 }

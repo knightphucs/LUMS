@@ -27,6 +27,11 @@ public sealed class FakeLoanRepository : ILoanRepository
     public Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(l => l.CopyId == copyId && l.ReturnedDate is null));
 
+    public Task<int> CountTransactionsOnAsync(DateOnly day, CancellationToken ct = default) =>
+        Task.FromResult(
+            Items.Count(l => DateOnly.FromDateTime(l.BorrowedAt) == day) +
+            Items.Count(l => l.ReturnedDate == day));
+
     public Task<int> CountOverdueAsync(DateOnly today, CancellationToken ct = default) =>
         Task.FromResult(Items.Count(l => l.ReturnedDate is null && l.DueDate < today));
 

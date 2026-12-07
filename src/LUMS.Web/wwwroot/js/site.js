@@ -165,6 +165,25 @@
         });
     });
 
+    // Quầy Mượn/Trả: Enter trong ô quét (máy quét mã vạch gửi Enter) bấm đúng nút của ô đó thay vì nút đầu form.
+    document.querySelectorAll('[data-enter-submit]').forEach(function (input) {
+        input.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || !input.form) { return; }
+            var button = document.getElementById(input.getAttribute('data-enter-submit'));
+            if (!button) { return; }
+            e.preventDefault();
+            if (typeof input.form.requestSubmit === 'function') { input.form.requestSubmit(button); } else { button.click(); }
+        });
+    });
+
+    // Quét lỗi thì ô vẫn giữ mã cũ: bôi đen sẵn để lần quét tiếp theo ghi đè, không bị nối vào sau.
+    var scanField = document.querySelector('[data-enter-submit][autofocus]');
+    if (scanField && scanField.value) { scanField.select(); }
+
+    document.querySelectorAll('[data-print]').forEach(function (button) {
+        button.addEventListener('click', function () { window.print(); });
+    });
+
     // Server trả lại trang kèm lỗi / gợi ý gộp → tự mở lại hộp thoại tương ứng.
     document.querySelectorAll('dialog[data-open-on-load="true"]').forEach(function (dialog) {
         if (typeof dialog.showModal === 'function') { dialog.showModal(); }
