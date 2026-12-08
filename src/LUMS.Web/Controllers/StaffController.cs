@@ -154,7 +154,7 @@ public class StaffController : Controller
     {
         try
         {
-            var id = await _books.CreateBookAsync(request, ct);
+            var id = await _books.CreateBookAsync(request, null, ct);
             TempData["Flash"] = $"Đã thêm đầu sách #{id} \"{request.Title.Trim()}\" với {request.CopyCount} bản sao.";
             return RedirectToAction(nameof(Books));
         }
@@ -183,7 +183,7 @@ public class StaffController : Controller
     {
         try
         {
-            await _books.UpdateBookAsync(id, request, ct);
+            await _books.UpdateBookAsync(id, request, null, ct);
             TempData["Flash"] = $"Đã cập nhật đầu sách #{id} \"{request.Title.Trim()}\".";
         }
         catch (DomainException ex)

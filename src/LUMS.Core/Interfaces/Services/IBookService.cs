@@ -14,7 +14,7 @@ public interface IBookService
     /// Sai đầu vào → DomainException; trùng ISBN → DuplicateIsbnException (kèm Id đầu sách cũ).
     /// </summary>
     /// <returns>Id đầu sách vừa tạo.</returns>
-    Task<int> CreateBookAsync(CreateBookRequest request, CancellationToken ct = default);
+    Task<int> CreateBookAsync(CreateBookRequest request, ImageUpload? cover = null, CancellationToken ct = default);
 
     /// <summary>
     /// Thêm count bản sao cho đầu sách có sẵn; số thứ tự nối tiếp số lớn nhất hiện có
@@ -28,7 +28,7 @@ public interface IBookService
     /// Không tìm thấy → NotFoundException; sai đầu vào → DomainException;
     /// ISBN mới trùng ISBN của đầu sách khác → DuplicateIsbnException.
     /// </summary>
-    Task UpdateBookAsync(int id, UpdateBookRequest request, CancellationToken ct = default);
+    Task UpdateBookAsync(int id, UpdateBookRequest request, ImageUpload? cover = null, CancellationToken ct = default);
 
     /// <summary>
     /// Gợi ý gộp khi thêm sách trùng ISBN: trả thông tin đầu sách đang dùng ISBN này

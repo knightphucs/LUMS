@@ -80,6 +80,9 @@ public class UpdateBookRequest
     public string Category { get; set; } = string.Empty;
     public string Isbn { get; set; } = string.Empty;
     public string ShelfLocation { get; set; } = string.Empty;
+
+    /// <summary>Tích "Gỡ ảnh bìa" khi sửa (bị bỏ qua nếu đồng thời chọn ảnh mới).</summary>
+    public bool RemoveCover { get; set; }
 }
 
 /// <summary>

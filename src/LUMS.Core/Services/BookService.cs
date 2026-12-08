@@ -20,12 +20,14 @@ public class BookService : IBookService
     private readonly IBookRepository _books;
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
+    private readonly IFileStorage _files;
 
-    public BookService(IBookRepository books, IUnitOfWork uow, IClock clock)
+    public BookService(IBookRepository books, IUnitOfWork uow, IClock clock, IFileStorage files)
     {
         _books = books;
         _uow = uow;
         _clock = clock;
+        _files = files;
     }
 
     public async Task<PagedResult<BookSummaryDto>> SearchAsync(BookSearchCriteria criteria, CancellationToken ct = default)
@@ -64,7 +66,8 @@ public class BookService : IBookService
         return new BookFilterOptionsDto(categories, authors);
     }
 
-    public async Task<int> CreateBookAsync(CreateBookRequest request, CancellationToken ct = default)
+    public async Task<int> CreateBookAsync(
+        CreateBookRequest request, ImageUpload? cover = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -75,6 +78,10 @@ public class BookService : IBookService
         var isbn = Required(request.Isbn, "Mã ISBN", 20);
         var isbnCode = NormalizeIsbn(isbn);
         ValidateCopyCount(request.CopyCount);
+        if (cover is not null)
+        {
+            ImageValidator.Validate(cover);
+        }
 
         var existing = await _books.GetByIsbnAsync(isbnCode, ct);
         if (existing is not null)
@@ -100,7 +107,8 @@ public class BookService : IBookService
         }
 
         await _books.AddAsync(book, ct);
-        await _uow.SaveChangesAsync(ct);
+        await ImageReplacer.ReplaceAsync(
+            _files, _uow, ImageFolders.Books, null, cover, remove: false, url => book.CoverImage = url, ct);
         return book.Id;
     }
 
@@ -141,7 +149,8 @@ public class BookService : IBookService
         return created;
     }
 
-    public async Task UpdateBookAsync(int id, UpdateBookRequest request, CancellationToken ct = default)
+    public async Task UpdateBookAsync(
+        int id, UpdateBookRequest request, ImageUpload? cover = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -151,6 +160,10 @@ public class BookService : IBookService
         var shelf = Required(request.ShelfLocation, "Vị trí kệ", 20);
         var isbn = Required(request.Isbn, "Mã ISBN", 20);
         var isbnCode = NormalizeIsbn(isbn);
+        if (cover is not null)
+        {
+            ImageValidator.Validate(cover);
+        }
 
         var book = await _books.GetWithCopiesForUpdateAsync(id, ct)
                    ?? throw new NotFoundException("Không tìm thấy đầu sách (có thể đã bị gỡ khỏi kho).");
@@ -175,7 +188,9 @@ public class BookService : IBookService
         book.Isbn = isbn;
         book.DefaultShelf = shelf;
 
-        await _uow.SaveChangesAsync(ct);
+        await ImageReplacer.ReplaceAsync(
+            _files, _uow, ImageFolders.Books, book.CoverImage, cover, request.RemoveCover,
+            url => book.CoverImage = url, ct);
     }
 
     public async Task<MergeSuggestionDto?> GetMergeSuggestionAsync(string isbn, CancellationToken ct = default)
