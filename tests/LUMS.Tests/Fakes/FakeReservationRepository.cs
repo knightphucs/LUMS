@@ -25,6 +25,15 @@ public sealed class FakeReservationRepository : IReservationRepository
     public Task<Reservation?> GetReadyForPickupAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(r =>
             r.ReaderId == readerId && r.BookTitleId == bookTitleId && r.Status == ReservationStatus.SanSangNhanSach));
+    public Task<Reservation?> GetNextPendingAsync(
+    int bookTitleId,
+    CancellationToken ct = default) =>
+    Task.FromResult(Items
+        .Where(r => r.BookTitleId == bookTitleId
+                    && r.Status == ReservationStatus.DangCho)
+        .OrderBy(r => r.QueuePosition)
+        .ThenBy(r => r.ReservedAt)
+        .FirstOrDefault());
 
     public Task<Reservation?> GetByIdAsync(object id, CancellationToken ct = default) => Task.FromResult<Reservation?>(null);
 

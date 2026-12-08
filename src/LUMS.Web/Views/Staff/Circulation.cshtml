@@ -177,8 +177,66 @@
                 </div>
             </div>
         }
-    </section>
+        </section>
 </form>
+
+@* ===== FR-02-02: Trả sách nhanh ===== *@
+<section class="panel circ__loans" aria-labelledby="checkin-title">
+    <h3 class="panel__title" id="checkin-title">Trả sách</h3>
+    <p class="muted small">
+        Quét hoặc nhập mã bản sao để ghi nhận trả sách và tự động tính tiền phạt nếu quá hạn.
+    </p>
+
+    <form method="post" asp-controller="Staff" asp-action="CheckIn"
+          autocomplete="off" class="circ__scan circ__scan--wide">
+        <label class="sr-only" for="checkin-copy-id">Mã bản sao</label>
+        <input id="checkin-copy-id"
+               name="copyId"
+               value="@(Model.CheckInResult?.CopyId ?? (Model.Error is not null ? Model.Scan : null))"
+               placeholder="Quét mã vạch hoặc nhập Copy ID..."
+               required />
+        <button type="submit" class="btn btn--primary">
+            Xác nhận trả sách
+        </button>
+    </form>
+
+    @if (Model.CheckInResult is { } checkIn)
+    {
+        <div class="alert alert--ok" role="status">
+            <strong>Trả sách thành công!</strong>
+        </div>
+
+        <dl class="circ__facts">
+            <dt>Mã bản sao:</dt>
+            <dd>@checkIn.CopyId</dd>
+
+            <dt>Tên sách:</dt>
+            <dd>@checkIn.BookTitle</dd>
+
+            <dt>Độc giả:</dt>
+            <dd>@checkIn.ReaderName (@checkIn.ReaderCode)</dd>
+
+            <dt>Hạn trả:</dt>
+            <dd>@DisplayText.Date(checkIn.DueDate)</dd>
+
+            <dt>Ngày trả:</dt>
+            <dd>@DisplayText.Date(checkIn.ReturnedDate)</dd>
+
+            <dt>Số ngày trễ:</dt>
+            <dd class="@(checkIn.OverdueDays > 0 ? "text-danger" : "text-ok")">
+                @checkIn.OverdueDays ngày
+            </dd>
+
+            <dt>Tiền phạt:</dt>
+            <dd class="@(checkIn.FineAmount > 0 ? "text-danger" : "text-ok")">
+                @DisplayText.Money(checkIn.FineAmount)
+            </dd>
+
+            <dt>Trạng thái bản sao:</dt>
+            <dd>@DisplayText.CopyStatusName(checkIn.NewCopyStatus)</dd>
+        </dl>
+    }
+</section>
 
 @if (receipt is not null)
 {

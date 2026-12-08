@@ -22,10 +22,14 @@ public class ReaderController : Controller
     public async Task<IActionResult> MyLoans(CancellationToken ct)
     {
         var readerId = User.GetAccountId();
+        var activeLoans = await _loans.GetActiveLoansAsync(readerId, ct);
+        var unpaidFines = await _loans.GetUnpaidFinesAsync(readerId, ct);
+
         var model = new MyLoansViewModel
         {
-            Loans = await _loans.GetActiveLoansAsync(readerId, ct),
-            Reservations = await _reservations.GetMyReservationsAsync(readerId, ct)
+            Loans = activeLoans,
+            Reservations = await _reservations.GetMyReservationsAsync(readerId, ct),
+            TotalFine = activeLoans.Sum(l => l.OverdueFine) + unpaidFines
         };
         return View(model);
     }

@@ -634,3 +634,66 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+
+
+/* FR-01-03: Responsive My Loans */
+
+.reader-shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.reader-content,
+.my-loans {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.my-loans .alert {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.my-loans .table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.my-loans .table {
+    min-width: 720px;
+}
+
+@media (max-width: 768px) {
+    .reader-shell {
+        grid-template-columns: 1fr;
+        min-height: 0;
+        align-content: start;
+    }
+    .reader-content {
+        width: 100%;
+        padding: var(--s2);
+    }
+
+    .my-loans .page-title {
+        font-size: 22px;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .my-loans .alert {
+        font-size: 12px;
+    }
+
+    /* Đặt sau rule .my-loans .table (720px) để ghi đè được trên màn hình nhỏ. */
+    .my-loans .table {
+        min-width: 620px;
+        font-size: 11px;
+    }
+
+    .my-loans .table th,
+    .my-loans .table td {
+        padding: 8px 5px;
+    }
+}

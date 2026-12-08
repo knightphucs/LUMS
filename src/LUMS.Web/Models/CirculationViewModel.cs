@@ -21,6 +21,7 @@ public class CirculationViewModel
     public string? Scan { get; init; }
 
     public string? Error { get; init; }
+    public CheckInResult? CheckInResult { get; init; }
 
     /// <summary>Sách đang mượn của Độc giả — chỉ có khi bấm "Kiểm tra quá hạn".</summary>
     public IReadOnlyList<LoanDto>? ReaderLoans { get; init; }

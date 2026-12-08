@@ -108,6 +108,41 @@ public class StaffController : Controller
         return View(await BuildCirculationModelAsync(readerCode, cart, error, keepScan, op == "overdue", ct));
     }
 
+    // POST /Staff/Circulation/CheckIn - FR-02-02
+    [HttpPost("/Staff/Circulation/CheckIn")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckIn(
+        string? copyId,
+        CancellationToken ct)
+    {
+        CheckInResult? checkInResult = null;
+        string? error = null;
+        string? scan = copyId?.Trim();
+
+        try
+        {
+            checkInResult = await _loans.CheckInAsync(
+                scan ?? string.Empty,
+                User.GetAccountId(),
+                ct);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            error = ex.Message;
+        }
+
+        var model = await BuildCirculationModelAsync(
+            null,
+            new List<string>(),
+            error,
+            error is null ? null : scan,
+            false,
+            ct,
+            checkInResult);
+
+        return View(nameof(Circulation), model);
+    }
+
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=
     public async Task<IActionResult> Books(
         string? keyword, string? category, string? status, int pageNumber = 1, CancellationToken ct = default) =>
@@ -219,7 +254,13 @@ public class StaffController : Controller
     /// Mã thẻ Độc giả sai thì báo lỗi nhưng vẫn giữ danh sách (các dòng trả sách vẫn xử lý được).
     /// </summary>
     private async Task<CirculationViewModel> BuildCirculationModelAsync(
-        string? readerCode, List<string> cart, string? error, string? scan, bool showLoans, CancellationToken ct)
+    string? readerCode,
+    List<string> cart,
+    string? error,
+    string? scan,
+    bool showLoans,
+    CancellationToken ct,
+    CheckInResult? checkInResult = null)
     {
         CirculationPreviewDto preview;
         try
@@ -259,6 +300,7 @@ public class StaffController : Controller
             CanConfirm = preview.CanConfirm,
             Scan = scan,
             Error = error,
+            CheckInResult = checkInResult,
             ReaderLoans = loans,
             Receipt = receipt,
             Stats = await _loans.GetCirculationStatsAsync(ct)

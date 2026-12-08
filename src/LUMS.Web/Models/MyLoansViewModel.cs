@@ -8,5 +8,5 @@ public class MyLoansViewModel
 
     public IReadOnlyList<ReservationDto> Reservations { get; init; } = Array.Empty<ReservationDto>();
 
-    public decimal TotalFine => Loans.Sum(l => l.OverdueFine);
+    public decimal TotalFine { get; init; }
 }
