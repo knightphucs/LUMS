@@ -132,6 +132,24 @@
             copies.closest('[data-create-only]').hidden = edit;
         };
 
+        var coverPreview = bookDialog.querySelector('[data-cover-preview]');
+        var coverInput = bookDialog.querySelector('[data-cover-input]');
+        var coverRemove = bookDialog.querySelector('[data-cover-remove]');
+        var currentCover = '';
+        var objectUrl = null;
+
+        // Ảnh xem trước: file vừa chọn > ảnh bìa hiện tại (khi sửa, chưa tích "Gỡ") > ẩn.
+        var showCover = function () {
+            if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+            var file = coverInput.files && coverInput.files[0];
+            var removing = coverRemove.querySelector('input').checked;
+            var src = file ? (objectUrl = URL.createObjectURL(file)) : (removing ? '' : currentCover);
+            coverPreview.hidden = !src;
+            if (src) { coverPreview.src = src; } else { coverPreview.removeAttribute('src'); }
+        };
+        coverInput.addEventListener('change', showCover);
+        coverRemove.querySelector('input').addEventListener('change', showCover);
+
         var resetBookForm = function () {
             bookDialog.querySelectorAll('.field__error').forEach(function (el) { el.textContent = ''; });
             var formError = bookDialog.querySelector('[data-form-error]');
@@ -139,6 +157,9 @@
             formError.hidden = true;
             bookForm.reset();
             bookFields.concat(['id', 'CopyCount']).forEach(function (name) { bookForm.elements[name].value = ''; });
+            currentCover = '';
+            coverRemove.hidden = true;
+            showCover();
         };
 
         document.addEventListener('click', function (e) {
@@ -152,6 +173,9 @@
                 var values = [edit.dataset.title, edit.dataset.author, edit.dataset.category, edit.dataset.isbn, edit.dataset.shelf];
                 bookFields.forEach(function (name, i) { bookForm.elements[name].value = values[i] || ''; });
                 bookForm.elements.id.value = edit.getAttribute('data-edit-book');
+                currentCover = edit.dataset.cover || '';
+                coverRemove.hidden = !currentCover;
+                showCover();
             }
             if (typeof bookDialog.showModal === 'function') { bookDialog.showModal(); }
         });

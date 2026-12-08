@@ -137,6 +137,13 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 .avatar--xl { width: 96px; height: 96px; font-size: 28px; flex: none; }
 img.avatar, img.thumb { object-fit: cover; padding: 0; }
 
+/* Ô ảnh bìa trong hộp thoại Thêm/Sửa sách */
+.cover-field { display: flex; gap: var(--s2); align-items: flex-start; }
+.cover-field__preview { width: 64px; height: 88px; object-fit: cover; border-radius: 4px; border: 1px solid var(--c-border); flex: none; }
+.cover-field__inputs { display: grid; gap: 6px; min-width: 0; }
+.cover-field__inputs input[type="file"] { max-width: 100%; }
+.cover-field__remove { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; }
+
 /* Trang "Hồ sơ của tôi" */
 .profile__head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .profile__who { display: grid; gap: var(--s1); min-width: 0; }

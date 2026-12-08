@@ -3,6 +3,7 @@ using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Models;
+using LUMS.Web.Presentation;
 using LUMS.Web.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -150,11 +151,13 @@ public class StaffController : Controller
 
     // POST /Staff/CreateBook  (FR-02-03) — form gửi các trường của CreateBookRequest.
     [HttpPost]
-    public async Task<IActionResult> CreateBook(CreateBookRequest request, CancellationToken ct)
+    [RequestSizeLimit(FormFileExtensions.UploadRequestLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = FormFileExtensions.UploadRequestLimit)]
+    public async Task<IActionResult> CreateBook(CreateBookRequest request, IFormFile? coverFile, CancellationToken ct)
     {
         try
         {
-            var id = await _books.CreateBookAsync(request, null, ct);
+            var id = await _books.CreateBookAsync(request, coverFile.ToUpload(), ct);
             TempData["Flash"] = $"Đã thêm đầu sách #{id} \"{request.Title.Trim()}\" với {request.CopyCount} bản sao.";
             return RedirectToAction(nameof(Books));
         }
@@ -179,11 +182,13 @@ public class StaffController : Controller
 
     // POST /Staff/UpdateBook  (FR-02-03) — form gửi id + các trường của UpdateBookRequest.
     [HttpPost]
-    public async Task<IActionResult> UpdateBook(int id, UpdateBookRequest request, CancellationToken ct)
+    [RequestSizeLimit(FormFileExtensions.UploadRequestLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = FormFileExtensions.UploadRequestLimit)]
+    public async Task<IActionResult> UpdateBook(int id, UpdateBookRequest request, IFormFile? coverFile, CancellationToken ct)
     {
         try
         {
-            await _books.UpdateBookAsync(id, request, null, ct);
+            await _books.UpdateBookAsync(id, request, coverFile.ToUpload(), ct);
             TempData["Flash"] = $"Đã cập nhật đầu sách #{id} \"{request.Title.Trim()}\".";
         }
         catch (DomainException ex)
