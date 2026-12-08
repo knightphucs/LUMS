@@ -625,15 +625,6 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
     .circ__scan { flex-wrap: wrap; }
     .circ__scan--wide .circ__overdue { margin-left: 0; min-width: 0; }
     .circ__facts { grid-template-columns: 140px 1fr; }
-        .my-loans .table {
-        min-width: 620px;
-        font-size: 11px;
-    }
-
-    .my-loans .table th,
-    .my-loans .table td {
-        padding: 8px 5px;
-    }
 }
 @media print {
     body.body--staff .topbar, .skip-link, .circ, .circ__stats, .alert { display: none !important; }
@@ -693,5 +684,16 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 
     .my-loans .alert {
         font-size: 12px;
+    }
+
+    /* Đặt sau rule .my-loans .table (720px) để ghi đè được trên màn hình nhỏ. */
+    .my-loans .table {
+        min-width: 620px;
+        font-size: 11px;
+    }
+
+    .my-loans .table th,
+    .my-loans .table td {
+        padding: 8px 5px;
     }
 }

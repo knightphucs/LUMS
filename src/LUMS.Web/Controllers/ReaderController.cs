@@ -23,14 +23,14 @@ public class ReaderController : Controller
     {
         var readerId = User.GetAccountId();
         var activeLoans = await _loans.GetActiveLoansAsync(readerId, ct);
-var unpaidFines = await _loans.GetUnpaidFinesAsync(readerId, ct);
+        var unpaidFines = await _loans.GetUnpaidFinesAsync(readerId, ct);
 
-var model = new MyLoansViewModel
-{
-    Loans = activeLoans,
-    Reservations = await _reservations.GetMyReservationsAsync(readerId, ct),
-    TotalFine = activeLoans.Sum(l => l.OverdueFine) + unpaidFines
-};
+        var model = new MyLoansViewModel
+        {
+            Loans = activeLoans,
+            Reservations = await _reservations.GetMyReservationsAsync(readerId, ct),
+            TotalFine = activeLoans.Sum(l => l.OverdueFine) + unpaidFines
+        };
         return View(model);
     }
 }

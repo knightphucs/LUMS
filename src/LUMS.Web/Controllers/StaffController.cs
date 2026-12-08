@@ -109,39 +109,39 @@ public class StaffController : Controller
     }
 
     // POST /Staff/Circulation/CheckIn - FR-02-02
-[HttpPost("/Staff/Circulation/CheckIn")]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> CheckIn(
-    string? copyId,
-    CancellationToken ct)
-{
-    CheckInResult? checkInResult = null;
-    string? error = null;
-    string? scan = copyId?.Trim();
-
-    try
+    [HttpPost("/Staff/Circulation/CheckIn")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CheckIn(
+        string? copyId,
+        CancellationToken ct)
     {
-        checkInResult = await _loans.CheckInAsync(
-            scan ?? string.Empty,
-            User.GetAccountId(),
-            ct);
-    }
-    catch (Exception ex) when (ex is DomainException or NotFoundException)
-    {
-        error = ex.Message;
-    }
+        CheckInResult? checkInResult = null;
+        string? error = null;
+        string? scan = copyId?.Trim();
 
-    var model = await BuildCirculationModelAsync(
-        null,
-        new List<string>(),
-        error,
-        error is null ? null : scan,
-        false,
-        ct,
-        checkInResult);
+        try
+        {
+            checkInResult = await _loans.CheckInAsync(
+                scan ?? string.Empty,
+                User.GetAccountId(),
+                ct);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            error = ex.Message;
+        }
 
-    return View(nameof(Circulation), model);
-}
+        var model = await BuildCirculationModelAsync(
+            null,
+            new List<string>(),
+            error,
+            error is null ? null : scan,
+            false,
+            ct,
+            checkInResult);
+
+        return View(nameof(Circulation), model);
+    }
 
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=
     public async Task<IActionResult> Books(
@@ -293,18 +293,18 @@ public async Task<IActionResult> CheckIn(
         }
 
         return new CirculationViewModel
-{
-    ReaderCode = readerCode?.Trim(),
-    Reader = preview.Reader,
-    Items = preview.Items,
-    CanConfirm = preview.CanConfirm,
-    Scan = scan,
-    Error = error,
-    CheckInResult = checkInResult,
-    ReaderLoans = loans,
-    Receipt = receipt,
-    Stats = await _loans.GetCirculationStatsAsync(ct)
-};
+        {
+            ReaderCode = readerCode?.Trim(),
+            Reader = preview.Reader,
+            Items = preview.Items,
+            CanConfirm = preview.CanConfirm,
+            Scan = scan,
+            Error = error,
+            CheckInResult = checkInResult,
+            ReaderLoans = loans,
+            Receipt = receipt,
+            Stats = await _loans.GetCirculationStatsAsync(ct)
+        };
     }
 
     private CirculationReceipt BuildReceipt(CirculationResultDto result)

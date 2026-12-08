@@ -66,16 +66,21 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
             .FirstOrDefaultAsync(ct);
     }
 
-    // Lấy yêu cầu đặt trước tiếp theo trong hàng đợi
-    public Task<Reservation?> GetNextPendingAsync(
+    // Lấy yêu cầu đặt trước tiếp theo trong hàng đợi.
+    // Lọc trạng thái lại trong bộ nhớ: khi trả nhiều bản sao cùng đầu sách trong MỘT giao dịch (chưa SaveChanges),
+    // DB vẫn thấy lượt đầu là DangCho nhưng entity đang track đã chuyển SanSangNhanSach — nếu chỉ lọc ở DB thì
+    // bản sao thứ hai sẽ bị giữ chỗ cho cùng một lượt và kẹt ở DangGiuCho.
+    public async Task<Reservation?> GetNextPendingAsync(
         int bookTitleId,
         CancellationToken ct = default)
     {
-        return Db.Reservations
+        var queue = await Db.Reservations
             .Where(r => r.BookTitleId == bookTitleId
                         && r.Status == ReservationStatus.DangCho)
             .OrderBy(r => r.QueuePosition)
             .ThenBy(r => r.ReservedAt)
-            .FirstOrDefaultAsync(ct);
+            .ToListAsync(ct);
+
+        return queue.FirstOrDefault(r => r.Status == ReservationStatus.DangCho);
     }
 }

@@ -69,9 +69,9 @@ public class LoanService : ILoanService
             .ToList();
     }
     public Task<decimal> GetUnpaidFinesAsync(int readerId, CancellationToken ct = default)
-{
-    return _fines.SumUnpaidByReaderAsync(readerId, ct);
-}
+    {
+        return _fines.SumUnpaidByReaderAsync(readerId, ct);
+    }
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)
@@ -202,79 +202,79 @@ public class LoanService : ILoanService
     /// Amount = số ngày trễ × FinePerDay, ChuaThanhToan); ghi SystemLog; trả về CheckInResult.
     /// Khi chưa hiện thực, quầy Mượn/Trả báo "chưa hỗ trợ" cho dòng "Trả sách" và không lưu gì.
     /// </summary>
-    
-private async Task<CheckInResult> CheckInCoreAsync(
-    Loan loan,
-    PolicyConfiguration policy,
-    int librarianId,
-    CancellationToken ct)
-{
-    var today = _clock.Today;
 
-    // Tính số ngày trễ trước khi chuyển trạng thái khoản mượn.
-    var overdueDays = loan.GetOverdueDays(today);
-    var fineAmount = overdueDays * policy.FinePerDay;
-
-    // Ghi nhận trả sách.
-    loan.Status = LoanStatus.DaTra;
-    loan.ReturnedDate = today;
-
-    // Kiểm tra hàng đợi đặt trước của đầu sách.
-    var nextReservation = await _reservations.GetNextPendingAsync(
-        loan.Copy.BookTitleId, ct);
-
-    if (nextReservation is not null)
+    private async Task<CheckInResult> CheckInCoreAsync(
+        Loan loan,
+        PolicyConfiguration policy,
+        int librarianId,
+        CancellationToken ct)
     {
-        // Chuyển lượt đặt trước đầu tiên sang trạng thái sẵn sàng nhận.
-        nextReservation.Status = ReservationStatus.SanSangNhanSach;
-        nextReservation.HoldUntil = today.AddDays(3);
+        var today = _clock.Today;
 
-        // Giữ bản sao cho độc giả đang đứng đầu hàng đợi.
-        loan.Copy.Status = CopyStatus.DangGiuCho;
-    }
-    else
-    {
-        loan.Copy.Status = CopyStatus.SanSang;
-    }
+        // Tính số ngày trễ trước khi chuyển trạng thái khoản mượn.
+        var overdueDays = loan.GetOverdueDays(today);
+        var fineAmount = overdueDays * policy.FinePerDay;
 
-    // Tạo khoản phạt nếu trả sách quá hạn.
-    if (overdueDays > 0)
-    {
-        await _fines.AddAsync(new Fine
+        // Ghi nhận trả sách.
+        loan.Status = LoanStatus.DaTra;
+        loan.ReturnedDate = today;
+
+        // Kiểm tra hàng đợi đặt trước của đầu sách.
+        var nextReservation = await _reservations.GetNextPendingAsync(
+            loan.Copy.BookTitleId, ct);
+
+        if (nextReservation is not null)
         {
-            LoanId = loan.Id,
-            CopyId = loan.CopyId,
-            ReaderId = loan.ReaderId,
-            LibrarianId = librarianId,
-            Type = FineType.TreHan,
-            Amount = fineAmount,
-            Note = $"Trả sách trễ {overdueDays} ngày.",
-            HandledAt = _clock.Now,
-            PaymentStatus = PaymentStatus.ChuaThanhToan
+            // Chuyển lượt đặt trước đầu tiên sang trạng thái sẵn sàng nhận.
+            nextReservation.Status = ReservationStatus.SanSangNhanSach;
+            nextReservation.HoldUntil = today.AddDays(3);
+
+            // Giữ bản sao cho độc giả đang đứng đầu hàng đợi.
+            loan.Copy.Status = CopyStatus.DangGiuCho;
+        }
+        else
+        {
+            loan.Copy.Status = CopyStatus.SanSang;
+        }
+
+        // Tạo khoản phạt nếu trả sách quá hạn.
+        if (overdueDays > 0)
+        {
+            await _fines.AddAsync(new Fine
+            {
+                LoanId = loan.Id,
+                CopyId = loan.CopyId,
+                ReaderId = loan.ReaderId,
+                LibrarianId = librarianId,
+                Type = FineType.TreHan,
+                Amount = fineAmount,
+                Note = $"Trả sách trễ {overdueDays} ngày.",
+                HandledAt = _clock.Now,
+                PaymentStatus = PaymentStatus.ChuaThanhToan
+            }, ct);
+        }
+
+        // Ghi nhật ký thao tác.
+        await _logs.AddAsync(new SystemLog
+        {
+            AccountId = librarianId,
+            Action = $"Xử lý trả sách {loan.CopyId}, độc giả {loan.Reader.Code}, trễ {overdueDays} ngày, tiền phạt {fineAmount:N0}đ",
+            RelatedObject = $"Loan:{loan.Id}",
+            Timestamp = _clock.Now
         }, ct);
+
+        return new CheckInResult(
+            LoanId: loan.Id,
+            CopyId: loan.CopyId,
+            BookTitle: loan.Copy.BookTitle.Title,
+            ReaderName: loan.Reader.FullName,
+            ReaderCode: loan.Reader.Code,
+            DueDate: loan.DueDate,
+            ReturnedDate: today,
+            OverdueDays: overdueDays,
+            FineAmount: fineAmount,
+            NewCopyStatus: loan.Copy.Status);
     }
-
-    // Ghi nhật ký thao tác.
-    await _logs.AddAsync(new SystemLog
-    {
-        AccountId = librarianId,
-        Action = $"Xử lý trả sách {loan.CopyId}, độc giả {loan.Reader.Code}, trễ {overdueDays} ngày, tiền phạt {fineAmount:N0}đ",
-        RelatedObject = $"Loan:{loan.Id}",
-        Timestamp = _clock.Now
-    }, ct);
-
-    return new CheckInResult(
-        LoanId: loan.Id,
-        CopyId: loan.CopyId,
-        BookTitle: loan.Copy.BookTitle.Title,
-        ReaderName: loan.Reader.FullName,
-        ReaderCode: loan.Reader.Code,
-        DueDate: loan.DueDate,
-        ReturnedDate: today,
-        OverdueDays: overdueDays,
-        FineAmount: fineAmount,
-        NewCopyStatus: loan.Copy.Status);
-}
 
 
     private async Task<Plan> BuildPlanAsync(
