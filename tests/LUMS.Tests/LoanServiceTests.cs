@@ -652,4 +652,114 @@ public class LoanServiceTests
         Assert.Equal(1, stats.OverdueCount);
         Assert.Equal(20000m, stats.FinesCollectedToday);
     }
+    // ===== FR-02-02 · CheckInAsync =====
+
+[Fact]
+public async Task CheckInAsync_OnTimeReturn_SetsCopyReadyAndSavesOnce()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    var loan = AddOpenLoan(1, copy, dueInDays: 0, reader);
+
+    var result = await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    Assert.Equal(LoanStatus.DaTra, loan.Status);
+    Assert.Equal(_clock.Today, loan.ReturnedDate);
+    Assert.Equal(CopyStatus.SanSang, copy.Status);
+
+    Assert.Equal(0, result.OverdueDays);
+    Assert.Equal(0m, result.FineAmount);
+    Assert.Equal(CopyStatus.SanSang, result.NewCopyStatus);
+
+    Assert.Empty(_fines.Items);
+    Assert.Single(_logs.Items);
+    Assert.Equal(1, _uow.SaveCount);
+}
+
+[Fact]
+public async Task CheckInAsync_OverdueReturn_CreatesCorrectFine()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    var loan = AddOpenLoan(2, copy, dueInDays: -3, reader);
+    UsePolicy();
+
+    var result = await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    var fine = Assert.Single(_fines.Items);
+
+    Assert.Equal(LoanStatus.DaTra, loan.Status);
+    Assert.Equal(_clock.Today, loan.ReturnedDate);
+    Assert.Equal(3, result.OverdueDays);
+    Assert.Equal(15000m, result.FineAmount);
+
+    Assert.Equal(loan.Id, fine.LoanId);
+    Assert.Equal(CopyCode, fine.CopyId);
+    Assert.Equal(ReaderId, fine.ReaderId);
+    Assert.Equal(LibrarianId, fine.LibrarianId);
+    Assert.Equal(FineType.TreHan, fine.Type);
+    Assert.Equal(15000m, fine.Amount);
+    Assert.Equal(PaymentStatus.ChuaThanhToan, fine.PaymentStatus);
+
+    Assert.Equal(CopyStatus.SanSang, copy.Status);
+    Assert.Equal(1, _uow.SaveCount);
+}
+
+[Fact]
+public async Task CheckInAsync_WhenReservationPending_HoldsCopyForFirstReader()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: 2, reader);
+
+    var first = new Reservation
+    {
+        Id = 1,
+        BookTitleId = copy.BookTitleId,
+        ReaderId = 77,
+        Status = ReservationStatus.DangCho,
+        QueuePosition = 1,
+        ReservedAt = _clock.Now.AddMinutes(-10)
+    };
+
+    var second = new Reservation
+    {
+        Id = 2,
+        BookTitleId = copy.BookTitleId,
+        ReaderId = 88,
+        Status = ReservationStatus.DangCho,
+        QueuePosition = 2,
+        ReservedAt = _clock.Now.AddMinutes(-5)
+    };
+
+    _reservations.Items.Add(first);
+    _reservations.Items.Add(second);
+
+    var result = await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    Assert.Equal(ReservationStatus.SanSangNhanSach, first.Status);
+    Assert.Equal(_clock.Today.AddDays(3), first.HoldUntil);
+
+    Assert.Equal(ReservationStatus.DangCho, second.Status);
+    Assert.Equal(CopyStatus.DangGiuCho, copy.Status);
+    Assert.Equal(CopyStatus.DangGiuCho, result.NewCopyStatus);
+
+    Assert.Equal(1, _uow.SaveCount);
+}
+
+[Fact]
+public async Task CheckInAsync_WhenNoOpenLoan_ThrowsNotFoundAndDoesNotSave()
+{
+    await AssertNothingSavedAsync(
+        () => CreateSut().CheckInAsync(CopyCode, LibrarianId),
+        typeof(NotFoundException));
+}
+
+[Fact]
+public async Task CheckInAsync_WhenBarcodeIsBlank_ThrowsDomainException()
+{
+    await AssertNothingSavedAsync(
+        () => CreateSut().CheckInAsync("   ", LibrarianId),
+        typeof(DomainException));
+}
 }

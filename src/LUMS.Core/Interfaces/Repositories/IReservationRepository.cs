@@ -14,4 +14,7 @@ public interface IReservationRepository : IRepository<Reservation>
     /// mượn bản sao đang giữ chỗ — FR-02-01). Null nếu không có.
     /// </summary>
     Task<Reservation?> GetReadyForPickupAsync(int readerId, int bookTitleId, CancellationToken ct = default);
+    Task<Reservation?> GetNextPendingAsync(
+    int bookTitleId,
+    CancellationToken ct = default);
 }
