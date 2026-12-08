@@ -302,7 +302,18 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
     border: 1px solid var(--c-border-strong); border-radius: var(--radius-pill);
     background: var(--c-bg); font-size: 12px; color: var(--c-text);
 }
-.chip select { border: 0; background: transparent; font: inherit; color: inherit; padding: 6px 4px; cursor: pointer; max-width: 200px; }
+/* Ô chọn nằm trong viên "pill": tắt kiểu mặc định của hệ điều hành (Edge/Chrome trên Windows vẫn vẽ viền,
+   nền trắng và nút mũi tên xám dù đã đặt border: 0), tự vẽ mũi tên; viền focus chuyển ra cả viên pill. */
+.chip select {
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    border: 0; border-radius: 0; box-shadow: none; outline: none;
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 2px center; background-size: 10px 6px;
+    font: inherit; color: inherit; padding: 6px 18px 6px 4px; cursor: pointer; max-width: 200px;
+}
+.chip select::-ms-expand { display: none; }
+.chip:focus-within { border-color: var(--c-primary); box-shadow: 0 0 0 3px #c7d6fb; }
 .chip--rect { border-radius: var(--radius); background: var(--c-surface); }
 .chip--link { color: var(--c-primary); background: var(--c-surface); }
 .chip--link:hover { text-decoration: none; background: #eef2ff; }
