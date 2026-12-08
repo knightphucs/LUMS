@@ -68,7 +68,10 @@ public class LoanService : ILoanService
             })
             .ToList();
     }
-
+    public Task<decimal> GetUnpaidFinesAsync(int readerId, CancellationToken ct = default)
+{
+    return _fines.SumUnpaidByReaderAsync(readerId, ct);
+}
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)
