@@ -204,6 +204,16 @@
     var scanField = document.querySelector('[data-enter-submit][autofocus]');
     if (scanField && scanField.value) { scanField.select(); }
 
+    // Ô chọn ảnh: báo "Ảnh tối đa 2 MB." ngay khi chọn file quá lớn và chặn gửi form (server vẫn kiểm tra lại).
+    document.querySelectorAll('input[type="file"][data-max-bytes]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            var tooBig = !!file && file.size > Number(input.getAttribute('data-max-bytes'));
+            input.setCustomValidity(tooBig ? 'Ảnh tối đa 2 MB.' : '');
+            if (tooBig) { input.reportValidity(); }
+        });
+    });
+
     document.querySelectorAll('[data-print]').forEach(function (button) {
         button.addEventListener('click', function () { window.print(); });
     });

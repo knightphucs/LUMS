@@ -27,7 +27,8 @@
             <h2 class="sr-only" id="avatar-title">Ảnh đại diện</h2>
             <form method="post" asp-action="Avatar" enctype="multipart/form-data" class="profile__upload">
                 <label class="sr-only" for="avatar">Chọn ảnh đại diện</label>
-                <input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required />
+                <input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required
+                       data-max-bytes="@LUMS.Core.Services.ImageValidator.MaxBytes" />
                 <button type="submit" class="btn btn--primary btn--sm">Lưu ảnh</button>
             </form>
             @if (!string.IsNullOrEmpty(Model.AvatarImage))

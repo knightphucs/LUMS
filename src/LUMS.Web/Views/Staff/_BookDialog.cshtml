@@ -51,7 +51,8 @@
             <div class="cover-field">
                 <img class="cover-field__preview" data-cover-preview alt="Xem trước ảnh bìa" hidden />
                 <div class="cover-field__inputs">
-                    <input id="f-cover" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" data-cover-input />
+                    <input id="f-cover" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" data-cover-input
+                           data-max-bytes="@LUMS.Core.Services.ImageValidator.MaxBytes" />
                     <label class="cover-field__remove" data-cover-remove hidden>
                         <input type="checkbox" name="RemoveCover" value="true" /> Gỡ ảnh bìa
                     </label>
