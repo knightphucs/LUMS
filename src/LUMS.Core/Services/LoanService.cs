@@ -64,7 +64,8 @@ public class LoanService : ILoanService
                     l.RenewalCount,
                     overdueDays > 0,
                     overdueDays * policy.FinePerDay,
-                    l.GetRenewBlockedReason(today, reserved.Contains(l.Copy.BookTitleId)));
+                    l.GetRenewBlockedReason(today, reserved.Contains(l.Copy.BookTitleId)),
+                    l.Copy.BookTitle.CoverImage);
             })
             .ToList();
     }
@@ -513,7 +514,7 @@ public class LoanService : ILoanService
 
         return new CirculationReaderDto(
             reader.Id, reader.Code, reader.FullName, reader.Email, reader.ReaderType, reader.Status,
-            active, policy.MaxBooksPerReader, unpaid, blocked);
+            active, policy.MaxBooksPerReader, unpaid, blocked, reader.AvatarImage);
     }
 
     /// <summary>Định dạng tiền kiểu Việt Nam (12.000đ), không phụ thuộc culture của máy chủ.</summary>

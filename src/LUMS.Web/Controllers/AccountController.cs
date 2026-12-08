@@ -59,17 +59,9 @@ public class AccountController : Controller
         }
 
         var user = result.User;
-        var identity = new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.FullName),
-            new Claim(ClaimTypes.Role, user.Role.ToString()),
-            new Claim(LumsClaimTypes.Code, user.Code)
-        }, CookieAuthenticationDefaults.AuthenticationScheme);
-
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity),
+            AuthCookie.BuildPrincipal(user.Id, user.FullName, user.Role.ToString(), user.Code, user.AvatarImage),
             new AuthenticationProperties { IsPersistent = model.RememberMe });
 
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))

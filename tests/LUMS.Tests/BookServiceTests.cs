@@ -12,8 +12,11 @@ public class BookServiceTests
     private readonly FakeBookRepository _books = new();
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 11, 6, 9, 0, 0));
+    private readonly FakeFileStorage _files = new();
 
-    private BookService CreateSut() => new(_books, _uow, _clock);
+    private BookService CreateSut() => new(_books, _uow, _clock, _files);
+
+    private static ImageUpload PngUpload() => ImageValidatorTests.Upload(ImageValidatorTests.Png);
 
     private static CreateBookRequest ValidRequest(Action<CreateBookRequest>? change = null)
     {
@@ -514,5 +517,114 @@ public class BookServiceTests
         Assert.Empty(result.Items);
         Assert.Equal(0, result.TotalCount);
         Assert.Equal(0, result.TotalPages);
+    }
+
+    // ---------- Ảnh bìa ----------
+
+    [Fact]
+    public async Task CreateBook_WithCover_SavesFileAndSetsCoverImage()
+    {
+        var id = await CreateSut().CreateBookAsync(ValidRequest(), PngUpload());
+
+        var saved = Assert.Single(_files.Saved);
+        Assert.StartsWith("/uploads/books/", saved);
+        Assert.EndsWith(".png", saved);
+        Assert.Equal(saved, _books.Items.Single(b => b.Id == id).CoverImage);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task CreateBook_WithoutCover_LeavesCoverNull()
+    {
+        var id = await CreateSut().CreateBookAsync(ValidRequest());
+
+        Assert.Null(_books.Items.Single(b => b.Id == id).CoverImage);
+        Assert.Empty(_files.Saved);
+    }
+
+    [Fact]
+    public async Task CreateBook_InvalidForm_WithCover_DoesNotSaveFile()
+    {
+        await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().CreateBookAsync(ValidRequest(r => r.Title = "  "), PngUpload()));
+
+        Assert.Empty(_files.Saved);
+    }
+
+    [Fact]
+    public async Task CreateBook_DuplicateIsbn_WithCover_DoesNotSaveFile()
+    {
+        AddExistingBook(1, "978-604-01-9999-1", "LUMS-9786040199991-001");
+
+        await Assert.ThrowsAsync<DuplicateIsbnException>(
+            () => CreateSut().CreateBookAsync(ValidRequest(), PngUpload()));
+
+        Assert.Empty(_files.Saved);
+    }
+
+    [Fact]
+    public async Task CreateBook_InvalidImage_Throws_AndNothingSaved()
+    {
+        var notImage = ImageValidatorTests.Upload("not an image"u8.ToArray());
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => CreateSut().CreateBookAsync(ValidRequest(), notImage));
+
+        Assert.Equal("Ảnh phải là JPG, PNG hoặc WebP.", ex.Message);
+        Assert.Empty(_files.Saved);
+        Assert.Empty(_books.Items);
+        Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task UpdateBook_NewCover_ReplacesAndDeletesOld()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-978604012345-001");
+        book.CoverImage = "/uploads/books/old.jpg";
+
+        await CreateSut().UpdateBookAsync(1, ValidUpdate(), PngUpload());
+
+        var saved = Assert.Single(_files.Saved);
+        Assert.Equal(saved, book.CoverImage);
+        Assert.Equal(new[] { "/uploads/books/old.jpg" }, _files.Deleted);
+    }
+
+    [Fact]
+    public async Task UpdateBook_RemoveCover_ClearsAndDeletesOld()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-978604012345-001");
+        book.CoverImage = "/uploads/books/old.jpg";
+
+        await CreateSut().UpdateBookAsync(1, ValidUpdate(r => r.RemoveCover = true));
+
+        Assert.Null(book.CoverImage);
+        Assert.Equal(new[] { "/uploads/books/old.jpg" }, _files.Deleted);
+        Assert.Empty(_files.Saved);
+    }
+
+    [Fact]
+    public async Task UpdateBook_NoCoverNoRemove_KeepsCover()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-978604012345-001");
+        book.CoverImage = "/uploads/books/old.jpg";
+
+        await CreateSut().UpdateBookAsync(1, ValidUpdate());
+
+        Assert.Equal("/uploads/books/old.jpg", book.CoverImage);
+        Assert.Empty(_files.Deleted);
+        Assert.Empty(_files.Saved);
+    }
+
+    [Fact]
+    public async Task UpdateBook_InvalidForm_WithCover_DoesNotSaveFile()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-978604012345-001");
+        book.CoverImage = "/uploads/books/old.jpg";
+
+        await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().UpdateBookAsync(1, ValidUpdate(r => r.Author = ""), PngUpload()));
+
+        Assert.Empty(_files.Saved);
+        Assert.Empty(_files.Deleted);
+        Assert.Equal("/uploads/books/old.jpg", book.CoverImage);
     }
 }

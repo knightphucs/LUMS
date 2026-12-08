@@ -15,7 +15,7 @@
     var formError = Err(string.Empty);
 }
 <dialog id="book-dialog" class="dialog" aria-labelledby="book-dialog-title" data-open-on-load="@(reopen ? "true" : "false")">
-    <form method="post" asp-controller="Staff" asp-action="@(isEdit ? "UpdateBook" : "CreateBook")"
+    <form method="post" asp-controller="Staff" asp-action="@(isEdit ? "UpdateBook" : "CreateBook")" enctype="multipart/form-data"
           data-create-action="@Url.Action("CreateBook", "Staff")" data-update-action="@Url.Action("UpdateBook", "Staff")">
         <h2 id="book-dialog-title">@(isEdit ? "Sửa thông tin sách" : "Thêm sách mới")</h2>
         <div class="alert alert--danger" role="alert" data-form-error hidden="@(formError is null)">@formError</div>
@@ -45,6 +45,20 @@
             <label for="f-shelf">Vị trí kệ (Shelf location)</label>
             <input id="f-shelf" name="ShelfLocation" type="text" required maxlength="20" value="@form?.ShelfLocation" />
             <span class="field__error">@Err("ShelfLocation")</span>
+        </div>
+        <div class="field">
+            <label for="f-cover">Ảnh bìa</label>
+            <div class="cover-field">
+                <img class="cover-field__preview" data-cover-preview alt="Xem trước ảnh bìa" hidden />
+                <div class="cover-field__inputs">
+                    <input id="f-cover" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" data-cover-input
+                           data-max-bytes="@LUMS.Core.Services.ImageValidator.MaxBytes" />
+                    <label class="cover-field__remove" data-cover-remove hidden>
+                        <input type="checkbox" name="RemoveCover" value="true" /> Gỡ ảnh bìa
+                    </label>
+                    <span class="muted small">JPG, PNG hoặc WebP, tối đa 2 MB.@(form is not null ? " Nếu đã chọn ảnh, vui lòng chọn lại." : "")</span>
+                </div>
+            </div>
         </div>
         <div class="field" data-create-only hidden="@isEdit">
             <label for="f-copies">Số lượng bản sao (Copies)</label>

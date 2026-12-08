@@ -34,6 +34,9 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 
+        // RootPath do tầng Web cấu hình (wwwroot/uploads) qua services.Configure<FileStorageOptions>.
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
+
         return services;
     }
 }

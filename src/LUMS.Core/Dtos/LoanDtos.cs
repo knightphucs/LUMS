@@ -11,7 +11,8 @@ public record LoanDto(
     int RenewalCount,
     bool IsOverdue,
     decimal OverdueFine,
-    string? RenewBlockedReason)
+    string? RenewBlockedReason,
+    string? CoverImage = null)
 {
     public bool CanRenew => RenewBlockedReason is null;
 }
@@ -34,7 +35,8 @@ public record CirculationReaderDto(
     int ActiveLoanCount,
     int MaxBooksPerReader,
     decimal UnpaidFines,
-    string? BlockedReason)
+    string? BlockedReason,
+    string? AvatarImage = null)
 {
     public bool CanBorrow => BlockedReason is null;
 }

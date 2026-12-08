@@ -132,6 +132,24 @@
             copies.closest('[data-create-only]').hidden = edit;
         };
 
+        var coverPreview = bookDialog.querySelector('[data-cover-preview]');
+        var coverInput = bookDialog.querySelector('[data-cover-input]');
+        var coverRemove = bookDialog.querySelector('[data-cover-remove]');
+        var currentCover = '';
+        var objectUrl = null;
+
+        // Ảnh xem trước: file vừa chọn > ảnh bìa hiện tại (khi sửa, chưa tích "Gỡ") > ẩn.
+        var showCover = function () {
+            if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+            var file = coverInput.files && coverInput.files[0];
+            var removing = coverRemove.querySelector('input').checked;
+            var src = file ? (objectUrl = URL.createObjectURL(file)) : (removing ? '' : currentCover);
+            coverPreview.hidden = !src;
+            if (src) { coverPreview.src = src; } else { coverPreview.removeAttribute('src'); }
+        };
+        coverInput.addEventListener('change', showCover);
+        coverRemove.querySelector('input').addEventListener('change', showCover);
+
         var resetBookForm = function () {
             bookDialog.querySelectorAll('.field__error').forEach(function (el) { el.textContent = ''; });
             var formError = bookDialog.querySelector('[data-form-error]');
@@ -139,6 +157,9 @@
             formError.hidden = true;
             bookForm.reset();
             bookFields.concat(['id', 'CopyCount']).forEach(function (name) { bookForm.elements[name].value = ''; });
+            currentCover = '';
+            coverRemove.hidden = true;
+            showCover();
         };
 
         document.addEventListener('click', function (e) {
@@ -152,6 +173,9 @@
                 var values = [edit.dataset.title, edit.dataset.author, edit.dataset.category, edit.dataset.isbn, edit.dataset.shelf];
                 bookFields.forEach(function (name, i) { bookForm.elements[name].value = values[i] || ''; });
                 bookForm.elements.id.value = edit.getAttribute('data-edit-book');
+                currentCover = edit.dataset.cover || '';
+                coverRemove.hidden = !currentCover;
+                showCover();
             }
             if (typeof bookDialog.showModal === 'function') { bookDialog.showModal(); }
         });
@@ -179,6 +203,16 @@
     // Quét lỗi thì ô vẫn giữ mã cũ: bôi đen sẵn để lần quét tiếp theo ghi đè, không bị nối vào sau.
     var scanField = document.querySelector('[data-enter-submit][autofocus]');
     if (scanField && scanField.value) { scanField.select(); }
+
+    // Ô chọn ảnh: báo "Ảnh tối đa 2 MB." ngay khi chọn file quá lớn và chặn gửi form (server vẫn kiểm tra lại).
+    document.querySelectorAll('input[type="file"][data-max-bytes]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            var tooBig = !!file && file.size > Number(input.getAttribute('data-max-bytes'));
+            input.setCustomValidity(tooBig ? 'Ảnh tối đa 2 MB.' : '');
+            if (tooBig) { input.reportValidity(); }
+        });
+    });
 
     document.querySelectorAll('[data-print]').forEach(function (button) {
         button.addEventListener('click', function () { window.print(); });

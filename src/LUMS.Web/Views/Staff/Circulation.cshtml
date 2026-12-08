@@ -31,7 +31,7 @@
         @if (reader is not null)
         {
             <div class="circ__profile">
-                <span class="avatar circ__avatar" aria-hidden="true">@DisplayText.Initials(reader.FullName)</span>
+                <partial name="_Avatar" model="@(new AvatarViewModel(reader.AvatarImage, reader.FullName, "circ__avatar"))" />
                 <div>
                     <div class="circ__name">@reader.FullName</div>
                     <div class="circ__meta">@(reader.ReaderType == ReaderType.GiangVien ? "Mã CB" : "MSSV"): @reader.Code</div>

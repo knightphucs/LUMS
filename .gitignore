@@ -5,3 +5,6 @@ obj/
 *.user
 *.suo
 launchSettings.json.bak
+
+# Ảnh người dùng tải lên (bìa sách, ảnh đại diện)
+src/LUMS.Web/wwwroot/uploads/

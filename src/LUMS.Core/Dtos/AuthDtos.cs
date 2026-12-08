@@ -2,7 +2,7 @@ using LUMS.Core.Enums;
 
 namespace LUMS.Core.Dtos;
 
-public record AuthenticatedUser(int Id, string FullName, string Code, Role Role);
+public record AuthenticatedUser(int Id, string FullName, string Code, Role Role, string? AvatarImage = null);
 
 /// <param name="LockoutMinutesRemaining">Số phút còn lại của lần tạm khóa (làm tròn lên); null nếu không bị tạm khóa.</param>
 public record LoginResult(bool Succeeded, string? Error, AuthenticatedUser? User, int? LockoutMinutesRemaining = null)

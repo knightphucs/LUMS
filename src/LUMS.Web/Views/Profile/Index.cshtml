@@ -1,0 +1,60 @@
+@model ProfileDto
+@{
+    ViewData["Title"] = "Hồ sơ của tôi";
+    Layout = User.IsInRole(AppRoles.Reader) ? "_ReaderLayout" : "_StaffLayout";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+}
+
+<div class="profile">
+    <h1 class="page-title">Hồ sơ của tôi</h1>
+
+    @if (!string.IsNullOrEmpty(flash))
+    {
+        <div class="alert alert--ok" role="status">@flash</div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert--danger" role="alert">@error</div>
+    }
+
+    <section class="panel profile__head" aria-labelledby="avatar-title">
+        <partial name="_Avatar" model="@(new AvatarViewModel(Model.AvatarImage, Model.FullName, "avatar--xl"))" />
+        <div class="profile__who">
+            <div class="profile__name">@Model.FullName</div>
+            <div class="muted">@Model.Code · @DisplayText.RoleName(Model.Role)</div>
+
+            <h2 class="sr-only" id="avatar-title">Ảnh đại diện</h2>
+            <form method="post" asp-action="Avatar" enctype="multipart/form-data" class="profile__upload">
+                <label class="sr-only" for="avatar">Chọn ảnh đại diện</label>
+                <input id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required
+                       data-max-bytes="@LUMS.Core.Services.ImageValidator.MaxBytes" />
+                <button type="submit" class="btn btn--primary btn--sm">Lưu ảnh</button>
+            </form>
+            @if (!string.IsNullOrEmpty(Model.AvatarImage))
+            {
+                <form method="post" asp-action="RemoveAvatar" class="profile__remove">
+                    <button type="submit" class="btn btn--outline btn--sm">Gỡ ảnh</button>
+                </form>
+            }
+            <p class="muted small">JPG, PNG hoặc WebP, tối đa 2 MB.</p>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="info-title">
+        <h2 class="panel__title" id="info-title">Thông tin tài khoản</h2>
+        <dl class="profile__facts">
+            <dt>Email</dt>
+            <dd>@Model.Email</dd>
+            <dt>Điện thoại</dt>
+            <dd>@(string.IsNullOrEmpty(Model.PhoneNumber) ? "—" : Model.PhoneNumber)</dd>
+            @if (Model.ReaderType is { } readerType)
+            {
+                <dt>Loại độc giả</dt>
+                <dd>@(readerType == ReaderType.GiangVien ? "Giảng viên" : "Sinh viên")</dd>
+            }
+            <dt>Ngày tạo</dt>
+            <dd>@Model.CreatedAt.ToString("dd/MM/yyyy")</dd>
+        </dl>
+    </section>
+</div>

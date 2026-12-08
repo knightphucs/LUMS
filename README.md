@@ -3,7 +3,7 @@
 Dự án mẫu để **demo mã nguồn** cho môn *Phát triển dự án phần mềm* — Nhóm 14.
 Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC · 4 pattern: MVC, Repository, Dependency Injection, Dependency Inversion**.
 
-> **Trạng thái:** đã build và chạy thử trên .NET 8 + SQL Server 2022 (Docker): `dotnet build` không lỗi/không cảnh báo, `dotnet test` đạt 93/93 (sau Sprint 2). Vẫn nên chạy lại `dotnet build` và `dotnet test` (mục 2) trên máy demo trước buổi trình bày.
+> **Trạng thái:** đã build và chạy thử trên .NET 8 + SQL Server 2022 (Docker): `dotnet build` không lỗi/không cảnh báo, `dotnet test` đạt 179/179 (sau khi thêm tải ảnh). Vẫn nên chạy lại `dotnet build` và `dotnet test` (mục 2) trên máy demo trước buổi trình bày.
 
 ---
 
@@ -41,6 +41,13 @@ Mã lỗi: `409` vi phạm quy tắc nghiệp vụ (quá hạn / có người đ
 - **Quản lý kho sách** (`/Staff/Books`): thêm đầu sách mới (kèm số bản sao), sửa thông tin sách, thêm bản sao; nếu ISBN đã có thì hiện hộp gộp để thêm bản sao vào đầu sách cũ thay vì tạo trùng.
 
 ---
+
+### Ảnh bìa sách và ảnh đại diện
+
+- **Ảnh bìa:** hộp thoại Thêm/Sửa sách (`/Staff/Books`) có ô chọn ảnh, xem trước và tùy chọn *Gỡ ảnh bìa*. Bìa hiện ở thẻ sách, trang chi tiết và trang *Sách đang mượn*.
+- **Hồ sơ của tôi** (`/Profile`, mọi vai trò, mở từ menu tài khoản): xem thông tin tài khoản, tự đổi/gỡ ảnh đại diện. Avatar hiện ở menu tài khoản, sidebar Độc giả và màn hình quầy Mượn/Trả.
+- Chỉ nhận JPG, PNG, WebP, tối đa 2 MB; định dạng được kiểm tra bằng nội dung file (không tin đuôi file). File lưu ở `src/LUMS.Web/wwwroot/uploads/` với tên ngẫu nhiên; thay/gỡ ảnh thì file cũ bị xóa.
+- Thư mục `uploads/` **không** nằm trong git: khi chuyển máy demo, chép kèm thư mục này cùng bản sao CSDL. Cột mới `TAI_KHOAN.AnhDaiDien` được thêm bằng migration `AddAccountAvatar` (tự áp khi chạy ở Development, hoặc `dotnet ef database update -p src/LUMS.Infrastructure -s src/LUMS.Web`).
 
 ## 2. Chạy dự án
 
@@ -122,10 +129,13 @@ LUMS-Demo/
 │  │  ├─ BookDtos.cs                        BookSearchCriteria, PagedResult, BookSummaryDto, BookDetailDto…
 │  │  ├─ LoanDtos.cs                        LoanDto, RenewLoanResult, ReservationDto
 │  │  ├─ AdminDtos.cs                       AdminDashboardDto, PolicyDto, UpdatePolicyRequest…
-│  │  └─ AuthDtos.cs                        LoginResult, AuthenticatedUser
+│  │  ├─ AuthDtos.cs                        LoginResult, AuthenticatedUser
+│  │  ├─ ProfileDtos.cs                     ProfileDto (trang Hồ sơ của tôi)
+│  │  └─ ImageUpload.cs                     ảnh tải lên (Stream + kích thước), không phụ thuộc ASP.NET
 │  ├─ Interfaces/                        ← TẤT CẢ interface của Core (Dependency Inversion) — cài đặt nằm ở Infrastructure / Services
 │  │  ├─ Common/                         ← interface hạ tầng mà Core cần
 │  │  │  ├─ IClock.cs
+│  │  │  ├─ IFileStorage.cs                lưu/xóa file tải lên (ảnh bìa, ảnh đại diện)
 │  │  │  ├─ IPasswordHasher.cs
 │  │  │  └─ IUnitOfWork.cs
 │  │  ├─ Repositories/                   ← interface Repository (cài đặt: Infrastructure/Repositories)
@@ -143,14 +153,18 @@ LUMS-Demo/
 │  │     ├─ ILoanService.cs
 │  │     ├─ IReservationService.cs
 │  │     ├─ IPolicyService.cs
-│  │     └─ IDashboardService.cs
+│  │     ├─ IDashboardService.cs
+│  │     └─ IProfileService.cs
 │  └─ Services/                          ← nghiệp vụ theo use case (lớp cài đặt)
 │     ├─ AuthService.cs                     UC-00-01 Đăng nhập
 │     ├─ BookService.cs                     UC-01-01/02 Tra cứu, chi tiết sách
 │     ├─ LoanService.cs                     UC-01-03/04 Sách đang mượn, gia hạn
 │     ├─ ReservationService.cs              UC-01-05 Danh sách đặt trước
 │     ├─ PolicyService.cs                   UC-03-02 Cấu hình quy định
-│     └─ DashboardService.cs                UC-03-03/04 Thống kê, nhật ký
+│     ├─ DashboardService.cs                UC-03-03/04 Thống kê, nhật ký
+│     ├─ ProfileService.cs                  Hồ sơ của tôi: xem thông tin, đổi/gỡ ảnh đại diện
+│     ├─ ImageValidator.cs                  kiểm tra ảnh: JPG/PNG/WebP theo chữ ký file, tối đa 2 MB
+│     └─ ImageReplacer.cs                   đổi/gỡ ảnh theo thứ tự an toàn (lưu file → DB → xóa file cũ)
 │
 ├─ src/LUMS.Infrastructure/              ← cài đặt các interface của Core bằng EF Core + SQL Server
 │  ├─ DependencyInjection.cs                AddInfrastructure(): đăng ký DbContext, Repository, UnitOfWork, IClock, IPasswordHasher
@@ -178,7 +192,8 @@ LUMS-Demo/
 │  └─ Services/
 │     ├─ UnitOfWork.cs                      IUnitOfWork → DbContext.SaveChangesAsync (một giao dịch)
 │     ├─ SystemClock.cs                     IClock → giờ hệ thống
-│     └─ IdentityPasswordHasher.cs          IPasswordHasher → băm mật khẩu của ASP.NET Identity
+│     ├─ IdentityPasswordHasher.cs          IPasswordHasher → băm mật khẩu của ASP.NET Identity
+│     └─ LocalFileStorage.cs                IFileStorage → lưu file vào wwwroot/uploads (tên ngẫu nhiên)
 │
 ├─ src/LUMS.Web/                         ← CONTROLLER + VIEW + ViewModel + composition root
 │  ├─ Program.cs                            cấu hình MVC, cookie auth, CSRF, Swagger (chỉ Development), seed CSDL
@@ -189,6 +204,7 @@ LUMS-Demo/
 │  │  ├─ BooksController.cs                 /Books, /Books/Details/{id}
 │  │  ├─ AccountController.cs               /Account/Login, /Account/Logout, /Account/Forbidden
 │  │  ├─ ReaderController.cs                /Reader/MyLoans                              [Độc giả]
+│  │  ├─ ProfileController.cs               /Profile, POST /Profile/Avatar, /Profile/RemoveAvatar [mọi vai trò]
 │  │  ├─ StaffController.cs                 /Staff/Books                                 [Thủ thư, Admin]
 │  │  ├─ AdminController.cs                 /Admin/Dashboard, POST /Admin/SavePolicy     [Admin]
 │  │  └─ Api/                            ← REST API (trả về JSON)
@@ -322,7 +338,7 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - **`NVARCHAR` thay vì `VARCHAR`:** ERD ghi `VARCHAR`, nhưng tiếng Việt có dấu cần `NVARCHAR` trong SQL Server. Nên cập nhật lại Chuyên đề 2.
 - **Cookie authentication**, chưa dùng JWT: phù hợp web MVC render phía server; JWT là bước nâng cấp nếu cần cho ứng dụng di động.
 - Menu nhân viên (Dashboard / Kho sách / OPAC) là phần thêm ngoài wireframe.
-- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate` và `AddLoginLockout`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
+- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout` và `AddAccountAvatar`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
 
 **Chưa làm (ngoài phạm vi "dựng layout + 1 luồng chạy thật")**
 - Đăng ký (UC-00-02), quên mật khẩu (UC-00-03).

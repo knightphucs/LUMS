@@ -1,0 +1,9 @@
+@model AvatarViewModel
+@if (!string.IsNullOrEmpty(Model.Url))
+{
+    <img class="avatar avatar--img @Model.CssClass" src="@Model.Url" alt="" aria-hidden="true" />
+}
+else
+{
+    <span class="avatar @Model.CssClass" aria-hidden="true">@DisplayText.Initials(Model.FullName)</span>
+}

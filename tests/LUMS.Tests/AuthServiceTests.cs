@@ -273,4 +273,17 @@ public class AuthServiceTests
         Assert.Null(account.LockoutEnd);
         Assert.Equal(1, _uow.SaveCount);
     }
+
+    // ---------- Ảnh đại diện ----------
+
+    [Fact]
+    public async Task Login_ReturnsAvatarImage()
+    {
+        var account = AddAccount();
+        account.AvatarImage = "/uploads/avatars/a.png";
+
+        var result = await CreateSut().LoginAsync("student@lums.edu.vn", "Correct@123");
+
+        Assert.Equal("/uploads/avatars/a.png", result.User!.AvatarImage);
+    }
 }

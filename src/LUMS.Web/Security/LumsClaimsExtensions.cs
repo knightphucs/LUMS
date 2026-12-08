@@ -13,6 +13,8 @@ public static class LumsClaimsExtensions
 
     public static string GetCode(this ClaimsPrincipal user) => user.FindFirst(LumsClaimTypes.Code)?.Value ?? string.Empty;
 
+    public static string? GetAvatarUrl(this ClaimsPrincipal user) => user.FindFirst(LumsClaimTypes.Avatar)?.Value;
+
     public static string? GetRoleName(this ClaimsPrincipal user) => user.FindFirst(ClaimTypes.Role)?.Value;
 
     public static bool IsStaff(this ClaimsPrincipal user) =>
