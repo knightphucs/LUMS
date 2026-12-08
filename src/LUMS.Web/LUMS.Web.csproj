@@ -3,6 +3,9 @@
   <PropertyGroup>
     <RootNamespace>LUMS.Web</RootNamespace>
     <UserSecretsId>b5503d4b-1add-45a7-8ded-ca6d9e1bbe80</UserSecretsId>
+    <!-- Chú thích XML trên API controller hiện thành mô tả trong Swagger; CS1591/CS1573 = thiếu chú thích cho thành viên/tham số (vd. CancellationToken). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

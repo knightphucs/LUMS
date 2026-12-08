@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LUMS.Web.Controllers;
 
 [Authorize(Roles = AppRoles.Staff)]
+[ApiExplorerSettings(IgnoreApi = true)] // controller giao diện (View) — API của Thủ thư nằm ở Controllers/Api, không đưa vào Swagger
 public class StaffController : Controller
 {
     private const int BooksPageSize = 10;

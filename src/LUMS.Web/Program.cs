@@ -6,7 +6,8 @@ using LUMS.Core.Interfaces.Services;
 using LUMS.Infrastructure;
 using LUMS.Infrastructure.Data;
 using LUMS.Infrastructure.Services;
-using Microsoft.AspNetCore.Antiforgery;
+using LUMS.Web.Security;
+using LUMS.Web.Swagger;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -78,8 +79,24 @@ builder.Services.AddSwaggerGen(options =>
         Title = "ULMS API",
         Version = "v1",
         Description = "REST API Hệ thống Quản lý Thư viện Đại học (demo). " +
-                      "Các API cần đăng nhập dùng chung cookie với website: hãy đăng nhập ở trang /Account/Login trước."
+                      "Các API cần đăng nhập dùng chung cookie với website: gọi POST /api/auth/login (hoặc đăng nhập ở trang /Account/Login) trước. " +
+                      "Mỗi API ghi rõ vai trò được phép gọi (Độc giả / Thủ thư / Admin); Admin dùng được cả API của Thủ thư."
     });
+
+    options.AddSecurityDefinition(AuthorizeOperationFilter.CookieScheme, new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        In = Microsoft.OpenApi.Models.ParameterLocation.Cookie,
+        Name = "lums.auth",
+        Description = "Cookie phiên, trình duyệt tự gửi sau khi đăng nhập."
+    });
+    options.OperationFilter<AuthorizeOperationFilter>();
+
+    var xmlDoc = Path.Combine(AppContext.BaseDirectory, $"{typeof(Program).Assembly.GetName().Name}.xml");
+    if (File.Exists(xmlDoc))
+    {
+        options.IncludeXmlComments(xmlDoc);
+    }
 });
 
 var app = builder.Build();
@@ -126,13 +143,7 @@ app.Use(async (context, next) =>
 {
     if (HttpMethods.IsGet(context.Request.Method) && !context.Request.Path.StartsWithSegments("/api"))
     {
-        var tokens = context.RequestServices.GetRequiredService<IAntiforgery>().GetAndStoreTokens(context);
-        context.Response.Cookies.Append("XSRF-TOKEN", tokens.RequestToken!, new CookieOptions
-        {
-            HttpOnly = false,
-            SameSite = SameSiteMode.Lax,
-            IsEssential = true
-        });
+        CsrfCookie.Issue(context);
     }
 
     await next();
