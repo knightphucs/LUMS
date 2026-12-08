@@ -12,6 +12,9 @@ public class Account
 
     public string PasswordHash { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
+
+    /// <summary>URL ảnh đại diện (vd "/uploads/avatars/….png"); null = hiển thị chữ viết tắt.</summary>
+    public string? AvatarImage { get; set; }
     public Role Role { get; set; }
     public ReaderType? ReaderType { get; set; }
     public AccountStatus Status { get; set; }

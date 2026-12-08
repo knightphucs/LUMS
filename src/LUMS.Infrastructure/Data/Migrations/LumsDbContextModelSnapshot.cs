@@ -31,6 +31,12 @@ namespace LUMS.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AvatarImage")
+                        .HasMaxLength(255)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("AnhDaiDien");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)

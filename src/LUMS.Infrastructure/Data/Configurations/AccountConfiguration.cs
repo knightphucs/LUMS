@@ -16,6 +16,7 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
         b.Property(x => x.Code).HasColumnName("MSSV_MaNV").HasMaxLength(20).IsUnicode(false).IsRequired();
         b.Property(x => x.PasswordHash).HasColumnName("MatKhauHash").HasMaxLength(255).IsUnicode(false).IsRequired();
         b.Property(x => x.PhoneNumber).HasColumnName("SoDienThoai").HasMaxLength(15).IsUnicode(false);
+        b.Property(x => x.AvatarImage).HasColumnName("AnhDaiDien").HasMaxLength(255).IsUnicode(false);
         b.Property(x => x.Role).HasColumnName("VaiTro").HasConversion<string>().HasMaxLength(20).IsUnicode(false);
         b.Property(x => x.ReaderType).HasColumnName("LoaiDocGia").HasConversion<string>().HasMaxLength(20).IsUnicode(false);
         b.Property(x => x.Status).HasColumnName("TrangThai").HasConversion<string>().HasMaxLength(20).IsUnicode(false);

@@ -6,8 +6,16 @@ public sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
 
+    /// <summary>Đặt để mô phỏng SaveChanges lỗi (vd DB mất kết nối).</summary>
+    public Exception? ThrowOnSave { get; set; }
+
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
     {
+        if (ThrowOnSave is not null)
+        {
+            throw ThrowOnSave;
+        }
+
         SaveCount++;
         return Task.FromResult(1);
     }
