@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LUMS.Core\LUMS.Core.csproj" />
+    <ProjectReference Include="..\..\src\LUMS.Infrastructure\LUMS.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

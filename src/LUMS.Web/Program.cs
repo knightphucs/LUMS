@@ -5,6 +5,7 @@ using LUMS.Core.Interfaces.Common;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Infrastructure;
 using LUMS.Infrastructure.Data;
+using LUMS.Infrastructure.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -17,6 +18,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services
     .AddCore()
     .AddInfrastructure(builder.Configuration);
+
+// Ảnh bìa / ảnh đại diện lưu ở wwwroot/uploads, phục vụ trực tiếp bằng static files (URL /uploads/...).
+builder.Services.Configure<FileStorageOptions>(o =>
+{
+    o.RootPath = Path.Combine(builder.Environment.WebRootPath, "uploads");
+    o.RequestPath = "/uploads";
+});
 
 // MVC: Controller (Controllers/) → ViewModel (Models/) → View (Views/).
 // Mọi POST đều phải có token CSRF (form tag helper tự sinh; API đọc header X-CSRF-TOKEN).
