@@ -481,6 +481,43 @@ public class LoanServiceTests
         Assert.Contains("phạt", info.BlockedReason);
     }
 
+[Fact]
+public async Task GetUnpaidFinesAsync_ReturnsOnlyUnpaidFinesForRequestedReader()
+{
+    _fines.Items.Add(new Fine
+    {
+        ReaderId = ReaderId,
+        Amount = 15000m,
+        PaymentStatus = PaymentStatus.ChuaThanhToan
+    });
+
+    _fines.Items.Add(new Fine
+    {
+        ReaderId = ReaderId,
+        Amount = 20000m,
+        PaymentStatus = PaymentStatus.ChuaThanhToan
+    });
+
+    // Phiếu đã thanh toán: không được tính
+    _fines.Items.Add(new Fine
+    {
+        ReaderId = ReaderId,
+        Amount = 10000m,
+        PaymentStatus = PaymentStatus.DaThanhToan
+    });
+
+    // Phiếu của độc giả khác: không được tính
+    _fines.Items.Add(new Fine
+    {
+        ReaderId = 99,
+        Amount = 30000m,
+        PaymentStatus = PaymentStatus.ChuaThanhToan
+    });
+
+    var total = await CreateSut().GetUnpaidFinesAsync(ReaderId);
+
+    Assert.Equal(35000m, total);
+}
     // ===== Quầy Mượn/Trả: danh sách chờ (Wireframe 04) =====
 
     /// <summary>Khoản mượn đang mở của một bản sao có trong kho (để quét ra dòng "Trả sách").</summary>
