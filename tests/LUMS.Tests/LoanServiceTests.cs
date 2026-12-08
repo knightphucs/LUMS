@@ -847,4 +847,29 @@ public async Task CheckInAsync_WhenBarcodeIsBlank_ThrowsDomainException()
         () => CreateSut().CheckInAsync("   ", LibrarianId),
         typeof(DomainException));
 }
+
+    // ===== Ảnh bìa / ảnh đại diện trong DTO =====
+
+    [Fact]
+    public async Task GetActiveLoansAsync_IncludesCoverImage()
+    {
+        _policies.Items.Add(new PolicyConfiguration { MaxLoanDays = 14, MaxBooksPerReader = 5, FinePerDay = 5000 });
+        var loan = AddLoan(id: 1, dueInDays: 3);
+        loan.Copy.BookTitle.CoverImage = "/uploads/books/c.jpg";
+
+        var row = Assert.Single(await CreateSut().GetActiveLoansAsync(ReaderId));
+
+        Assert.Equal("/uploads/books/c.jpg", row.CoverImage);
+    }
+
+    [Fact]
+    public async Task GetCirculationReaderAsync_IncludesAvatarImage()
+    {
+        UsePolicy();
+        AddReader().AvatarImage = "/uploads/avatars/r.png";
+
+        var reader = await CreateSut().GetCirculationReaderAsync(ReaderCode);
+
+        Assert.Equal("/uploads/avatars/r.png", reader.AvatarImage);
+    }
 }

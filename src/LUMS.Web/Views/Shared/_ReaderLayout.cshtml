@@ -5,7 +5,7 @@
 <div class="reader-shell">
     <aside class="reader-side" aria-label="Menu Độc giả">
         <div class="reader-side__profile">
-            <span class="avatar avatar--lg" aria-hidden="true">@User.GetInitials()</span>
+            <partial name="_Avatar" model="@(new AvatarViewModel(User.GetAvatarUrl(), User.GetFullName(), "avatar--lg"))" />
             <div>
                 <div class="reader-side__name">@User.GetFullName()</div>
                 <div class="reader-side__code">MSSV: @User.GetCode()</div>
@@ -15,7 +15,7 @@
             <a class="@ViewContext.ActiveClass("Reader", "MyLoans")" asp-controller="Reader" asp-action="MyLoans">Sách đang mượn</a>
             <span class="is-soon" aria-disabled="true">Lịch sử mượn <small>(sắp có)</small></span>
             <span class="is-soon" aria-disabled="true">Đặt trước (Reservation) <small>(sắp có)</small></span>
-            <span class="is-soon" aria-disabled="true">Thông tin cá nhân <small>(sắp có)</small></span>
+            <a class="@ViewContext.ActiveClass("Profile", "Index")" asp-controller="Profile" asp-action="Index">Thông tin cá nhân</a>
         </nav>
     </aside>
 

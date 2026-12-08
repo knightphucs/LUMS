@@ -60,7 +60,7 @@ public class AuthService : IAuthService
         {
             AccountStatus.ChoXacNhan => LoginResult.Fail("Tài khoản đang chờ Admin xác nhận."),
             AccountStatus.Khoa => LoginResult.Fail("Tài khoản đã bị khóa. Vui lòng liên hệ thư viện."),
-            _ => LoginResult.Success(new AuthenticatedUser(account.Id, account.FullName, account.Code, account.Role))
+            _ => LoginResult.Success(new AuthenticatedUser(account.Id, account.FullName, account.Code, account.Role, account.AvatarImage))
         };
     }
 
