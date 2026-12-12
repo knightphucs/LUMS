@@ -35,3 +35,10 @@ public record AvatarResult(string AvatarImage);
 /// <summary>Đặt trước một đầu sách (FR-01-05).</summary>
 /// <param name="BookTitleId">Id đầu sách đang hết bản sao sẵn sàng.</param>
 public record CreateReservationRequest(int BookTitleId);
+
+/// <summary>Ghi nhận bản sao đang được mượn bị Hỏng / Mất (FR-02-04).</summary>
+/// <param name="CopyId">Mã bản sao.</param>
+/// <param name="Type"><c>Hong</c> hoặc <c>Mat</c>.</param>
+/// <param name="Amount">Số tiền phạt (VND); bỏ trống = phí mặc định theo Quy định.</param>
+/// <param name="Note">Ghi chú (tối đa 500 ký tự).</param>
+public record RecordIncidentApiRequest(string CopyId, FineType Type, decimal? Amount = null, string? Note = null);

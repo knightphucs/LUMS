@@ -8,9 +8,17 @@ public record AccountSummaryDto(int Id, string FullName, Role Role, AccountStatu
 
 public record SystemLogDto(DateTime Timestamp, string AccountName, Role AccountRole, string Action);
 
-public record PolicyDto(int MaxLoanDays, int MaxBooksPerReader, int MaxReservations, decimal FinePerDay);
+public record PolicyDto(
+    int MaxLoanDays, int MaxBooksPerReader, int MaxReservations, decimal FinePerDay, decimal DamageFee, decimal LossFee);
 
-public record UpdatePolicyRequest(int MaxLoanDays, int MaxBooksPerReader, int MaxReservations, decimal FinePerDay);
+/// <summary>Cấu hình quy định mới. DamageFee / LossFee (FR-02-04) để trống thì giữ giá trị hiện hành.</summary>
+public record UpdatePolicyRequest(
+    int MaxLoanDays,
+    int MaxBooksPerReader,
+    int MaxReservations,
+    decimal FinePerDay,
+    decimal? DamageFee = null,
+    decimal? LossFee = null);
 
 public record AdminDashboardDto(
     int ActiveLoans,

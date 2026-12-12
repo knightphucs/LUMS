@@ -26,11 +26,13 @@ public class StaffController : Controller
 
     private readonly IBookService _books;
     private readonly ILoanService _loans;
+    private readonly IFineService _fines;
 
-    public StaffController(IBookService books, ILoanService loans)
+    public StaffController(IBookService books, ILoanService loans, IFineService fines)
     {
         _books = books;
         _loans = loans;
+        _fines = fines;
     }
 
     // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
@@ -354,4 +356,90 @@ public class StaffController : Controller
                 })
         };
     }
+
+    // ===================== Phạt & Hỏng/Mất (FR-02-04, Wireframe 07) =====================
+
+    // GET /Staff/Fines?copyId=&readerCode=&all=
+    [HttpGet]
+    public async Task<IActionResult> Fines(string? copyId, string? readerCode, bool all, CancellationToken ct)
+    {
+        IncidentPreviewDto? preview = null;
+        string? error = null;
+        if (!string.IsNullOrWhiteSpace(copyId))
+        {
+            try
+            {
+                preview = await _fines.GetIncidentPreviewAsync(copyId, ct);
+            }
+            catch (Exception ex) when (ex is DomainException or NotFoundException)
+            {
+                error = ex.Message;
+            }
+        }
+
+        return View(await BuildFinesModelAsync(copyId, preview, error, null, readerCode, all, ct));
+    }
+
+    // POST /Staff/RecordIncident — lập phiếu Hỏng/Mất cho bản sao đang được mượn.
+    [HttpPost]
+    public async Task<IActionResult> RecordIncident(RecordIncidentRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var r = await _fines.RecordIncidentAsync(request, User.GetAccountId(), ct);
+            var extra = r.OverdueFine > 0 ? $" và phạt trễ hạn {DisplayText.Money(r.OverdueFine)}" : string.Empty;
+            TempData["Flash"] =
+                $"Đã lập phiếu phạt #{r.FineId} ({DisplayText.FineTypeName(r.Type)}) {DisplayText.Money(r.Amount)}{extra} " +
+                $"cho Độc giả {r.ReaderName} ({r.ReaderCode}); bản sao {r.CopyId} chuyển \"{DisplayText.CopyStatusName(r.NewCopyStatus)}\".";
+
+            // Hiện ngay các phiếu chưa thanh toán của Độc giả để thu tiền tại quầy.
+            return RedirectToAction(nameof(Fines), new { readerCode = r.ReaderCode });
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            // Hiện lại form với số tiền / ghi chú đã nhập.
+            IncidentPreviewDto? preview = null;
+            try
+            {
+                preview = await _fines.GetIncidentPreviewAsync(request.CopyId, ct);
+            }
+            catch (Exception lookup) when (lookup is DomainException or NotFoundException)
+            {
+                // Bản sao không còn hợp lệ: chỉ hiện thông báo lỗi.
+            }
+
+            return View(nameof(Fines),
+                await BuildFinesModelAsync(request.CopyId, preview, ex.Message, request, null, false, ct));
+        }
+    }
+
+    // POST /Staff/PayFine — đánh dấu đã thu tiền một phiếu phạt.
+    [HttpPost]
+    public async Task<IActionResult> PayFine(int id, string? readerCode, bool all, CancellationToken ct)
+    {
+        try
+        {
+            await _fines.MarkPaidAsync(id, User.GetAccountId(), ct);
+            TempData["Flash"] = $"Đã thu tiền phiếu phạt #{id}.";
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Fines), new { readerCode, all = all ? true : (bool?)null });
+    }
+
+    private async Task<FinesViewModel> BuildFinesModelAsync(
+        string? copyId, IncidentPreviewDto? preview, string? error, RecordIncidentRequest? incident,
+        string? readerCode, bool all, CancellationToken ct) => new()
+    {
+        CopyId = copyId?.Trim(),
+        Preview = preview,
+        IncidentError = error,
+        Incident = incident,
+        ReaderCode = readerCode?.Trim(),
+        ShowAll = all,
+        Fines = await _fines.GetFinesAsync(readerCode, unpaidOnly: !all, ct)
+    };
 }

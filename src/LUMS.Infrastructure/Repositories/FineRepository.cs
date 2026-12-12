@@ -15,7 +15,9 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
     public async Task<decimal> SumCollectedAsync(DateTime from, DateTime to, CancellationToken ct = default)
     {
         var total = await Db.Fines.AsNoTracking()
-            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan && f.HandledAt >= from && f.HandledAt < to)
+            // Tính theo ngày thu tiền (FR-02-04); phiếu cũ chưa có NgayThanhToan thì lấy ngày xử lý.
+            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan
+                        && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
             .SumAsync(f => (decimal?)f.Amount, ct);
         return total ?? 0m;
     }
@@ -27,4 +29,35 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
             .SumAsync(f => (decimal?)f.Amount, ct);
         return total ?? 0m;
     }
+
+    public async Task<IReadOnlyList<Fine>> SearchAsync(
+        string? readerCode, bool unpaidOnly, int take, CancellationToken ct = default)
+    {
+        var query = Db.Fines.AsNoTracking()
+            .Include(f => f.Reader)
+            .Include(f => f.Copy).ThenInclude(c => c!.BookTitle)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(readerCode))
+        {
+            var code = readerCode.Trim();
+            query = query.Where(f => f.Reader.Code == code || f.Reader.Email == code);
+        }
+
+        if (unpaidOnly)
+        {
+            query = query.Where(f => f.PaymentStatus == PaymentStatus.ChuaThanhToan);
+        }
+
+        return await query
+            .OrderByDescending(f => f.HandledAt)
+            .ThenByDescending(f => f.Id)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public Task<Fine?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
+        Db.Fines
+            .Include(f => f.Reader)
+            .FirstOrDefaultAsync(f => f.Id == id, ct);
 }

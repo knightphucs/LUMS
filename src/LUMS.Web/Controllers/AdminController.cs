@@ -32,7 +32,9 @@ public class AdminController : Controller
                 MaxLoanDays = data.Policy.MaxLoanDays,
                 MaxBooksPerReader = data.Policy.MaxBooksPerReader,
                 MaxReservations = data.Policy.MaxReservations,
-                FinePerDay = data.Policy.FinePerDay
+                FinePerDay = data.Policy.FinePerDay,
+                DamageFee = data.Policy.DamageFee,
+                LossFee = data.Policy.LossFee
             }
         };
         return View(model);
@@ -53,7 +55,9 @@ public class AdminController : Controller
                         policy.MaxLoanDays!.Value,
                         policy.MaxBooksPerReader!.Value,
                         policy.MaxReservations!.Value,
-                        policy.FinePerDay!.Value),
+                        policy.FinePerDay!.Value,
+                        policy.DamageFee!.Value,
+                        policy.LossFee!.Value),
                     User.GetAccountId(),
                     ct);
 

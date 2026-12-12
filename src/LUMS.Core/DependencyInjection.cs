@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IFineService, FineService>();
 
         return services;
     }
