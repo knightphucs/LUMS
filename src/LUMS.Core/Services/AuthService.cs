@@ -64,6 +64,54 @@ public class AuthService : IAuthService
         };
     }
 
+    public async Task<RegisterResult> RegisterAsync(
+    RegisterRequest request,
+    CancellationToken ct = default)
+{
+    if (string.IsNullOrWhiteSpace(request.FullName) ||
+        string.IsNullOrWhiteSpace(request.Code) ||
+        string.IsNullOrWhiteSpace(request.Email) ||
+        string.IsNullOrWhiteSpace(request.Password))
+    {
+        return RegisterResult.Fail("Vui lòng nhập đầy đủ thông tin.");
+    }
+
+    var fullName = request.FullName.Trim();
+    var code = request.Code.Trim();
+    var email = request.Email.Trim().ToLowerInvariant();
+
+    if (!Enum.IsDefined(typeof(ReaderType), request.ReaderType))
+    {
+        return RegisterResult.Fail("Loại độc giả không hợp lệ.");
+    }
+
+    if (await _accounts.ExistsByCodeAsync(code, ct))
+    {
+        return RegisterResult.Fail("Mã sinh viên/nhân viên đã được sử dụng.");
+    }
+
+    if (await _accounts.ExistsByEmailAsync(email, ct))
+    {
+        return RegisterResult.Fail("Email đã được sử dụng.");
+    }
+
+    var account = new Account
+    {
+        FullName = fullName,
+        Code = code,
+        Email = email,
+        PasswordHash = _hasher.Hash(request.Password),
+        Role = Role.DocGia,
+        ReaderType = request.ReaderType,
+        Status = AccountStatus.ChoXacNhan,
+        CreatedAt = _clock.Now
+    };
+
+    await _accounts.AddAsync(account, ct);
+    await _uow.SaveChangesAsync(ct);
+
+    return RegisterResult.Success();
+}
     private async Task<LoginResult> RegisterFailedAttemptAsync(Account account, DateTime now, CancellationToken ct)
     {
         // Lần khóa trước đã hết hạn → bắt đầu đếm lại từ đầu.
