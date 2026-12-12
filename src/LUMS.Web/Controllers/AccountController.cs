@@ -1,4 +1,4 @@
-
+using LUMS.Core.Dtos;
 using System.Security.Claims;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Models;
@@ -71,6 +71,51 @@ public class AccountController : Controller
 
         return LocalRedirect(RoleHome.UrlFor(user.Role.ToString()));
     }
+
+    // GET /Account/Register
+[HttpGet]
+public IActionResult Register()
+{
+    if (User.Identity?.IsAuthenticated == true)
+    {
+        return LocalRedirect(RoleHome.UrlFor(User.GetRoleName()));
+    }
+
+    return View(new RegisterViewModel());
+}
+
+// POST /Account/Register
+[HttpPost]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken ct)
+{
+    if (!ModelState.IsValid)
+    {
+        return View(model);
+    }
+
+    var request = new RegisterRequest(
+        model.FullName,
+        model.Code,
+        model.Email,
+        model.Password,
+        model.ReaderType);
+
+    var result = await _auth.RegisterAsync(request, ct);
+
+    if (!result.Succeeded)
+    {
+        ModelState.AddModelError(string.Empty,
+            result.Error ?? "Đăng ký không thành công.");
+
+        return View(model);
+    }
+
+    TempData["RegisterSuccess"] =
+        "Đăng ký thành công! Tài khoản đang chờ Admin xác nhận.";
+
+    return RedirectToAction(nameof(Login));
+}
 
     // GET /Account/Logout — chỉ đăng xuất qua POST, GET quay về trang chủ
     [HttpGet]
