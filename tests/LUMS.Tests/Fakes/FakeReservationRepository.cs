@@ -8,7 +8,7 @@ public sealed class FakeReservationRepository : IReservationRepository
 {
     public List<(int BookTitleId, int ReaderId)> Pending { get; } = new();
 
-    /// <summary>Lượt đặt trước đầy đủ (dùng cho GetReadyForPickupAsync).</summary>
+    /// <summary>Lượt đặt trước đầy đủ (dùng cho GetReadyForPickupAsync, hàng chờ, đặt trước/hủy).</summary>
     public List<Reservation> Items { get; } = new();
 
     public Task<IReadOnlyList<int>> GetBookIdsWithPendingReservationsAsync(
@@ -20,11 +20,15 @@ public sealed class FakeReservationRepository : IReservationRepository
                    .ToList());
 
     public Task<IReadOnlyList<Reservation>> GetActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<Reservation>>(Array.Empty<Reservation>());
+        Task.FromResult<IReadOnlyList<Reservation>>(Items
+            .Where(r => r.ReaderId == readerId && r.IsActive)
+            .OrderBy(r => r.ReservedAt)
+            .ToList());
 
     public Task<Reservation?> GetReadyForPickupAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(r =>
             r.ReaderId == readerId && r.BookTitleId == bookTitleId && r.Status == ReservationStatus.SanSangNhanSach));
+
     public Task<Reservation?> GetNextPendingAsync(
     int bookTitleId,
     CancellationToken ct = default) =>
@@ -35,15 +39,40 @@ public sealed class FakeReservationRepository : IReservationRepository
         .ThenBy(r => r.ReservedAt)
         .FirstOrDefault());
 
-    public Task<Reservation?> GetByIdAsync(object id, CancellationToken ct = default) => Task.FromResult<Reservation?>(null);
+    public Task<IReadOnlyList<Reservation>> GetPendingQueueAsync(int bookTitleId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Reservation>>(Items
+            .Where(r => r.BookTitleId == bookTitleId && r.Status == ReservationStatus.DangCho)
+            .OrderBy(r => r.QueuePosition)
+            .ThenBy(r => r.ReservedAt)
+            .ToList());
 
-    public Task AddAsync(Reservation entity, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<Reservation?> GetActiveForReaderAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>
+        Task.FromResult(Items
+            .Where(r => r.ReaderId == readerId && r.BookTitleId == bookTitleId && r.IsActive)
+            .OrderBy(r => r.ReservedAt)
+            .FirstOrDefault());
+
+    public Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(r => r.Id == id));
+
+    public Task<Reservation?> GetByIdAsync(object id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(r => r.Id.Equals(id)));
+
+    /// <summary>Tự cấp Id tăng dần như cột identity.</summary>
+    public Task AddAsync(Reservation entity, CancellationToken ct = default)
+    {
+        if (entity.Id == 0)
+        {
+            entity.Id = Items.Count == 0 ? 1 : Items.Max(r => r.Id) + 1;
+        }
+
+        Items.Add(entity);
+        return Task.CompletedTask;
+    }
 
     public void Update(Reservation entity)
     {
     }
 
-    public void Remove(Reservation entity)
-    {
-    }
+    public void Remove(Reservation entity) => Items.Remove(entity);
 }

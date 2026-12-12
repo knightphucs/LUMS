@@ -384,6 +384,16 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .list-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
 .list-rows li { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: 10px var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); }
 
+/* Đặt trước (FR-01-05): dòng sách + trạng thái + nút hủy; dưới 600px xuống dòng cho vừa 375px. */
+.reservation-list { list-style: none; margin: 0 0 var(--s2); padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.reservation-list__item { display: flex; align-items: center; gap: var(--s2); padding: 12px var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); }
+.reservation-list__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reservation-list__title { font-weight: 500; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+    .reservation-list__item { flex-wrap: wrap; }
+    .reservation-list__info { flex-basis: 100%; }
+}
+
 .reader-shell { display: grid; grid-template-columns: 240px 1fr; margin: calc(var(--s3) * -1) calc(var(--s3) * -1) calc(var(--s5) * -1); min-height: calc(100vh - var(--topbar-h) - 56px); }
 .reader-side { background: var(--c-bg); border-right: 1px solid var(--c-border); }
 .reader-side__profile { display: flex; align-items: center; gap: 12px; padding: var(--s3) var(--s2); border-bottom: 1px solid var(--c-border); }

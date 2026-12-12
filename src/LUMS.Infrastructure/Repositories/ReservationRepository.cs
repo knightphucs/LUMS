@@ -1,4 +1,3 @@
-
 using LUMS.Core.Entities;
 using LUMS.Core.Enums;
 using LUMS.Core.Interfaces.Repositories;
@@ -82,5 +81,41 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
             .ToListAsync(ct);
 
         return queue.FirstOrDefault(r => r.Status == ReservationStatus.DangCho);
+    }
+
+    // Hàng chờ "Đang chờ" của đầu sách (có tracking) để đánh lại hạng khi đặt trước / hủy.
+    public async Task<IReadOnlyList<Reservation>> GetPendingQueueAsync(
+        int bookTitleId,
+        CancellationToken ct = default)
+    {
+        return await Db.Reservations
+            .Where(r => r.BookTitleId == bookTitleId
+                        && r.Status == ReservationStatus.DangCho)
+            .OrderBy(r => r.QueuePosition)
+            .ThenBy(r => r.ReservedAt)
+            .ToListAsync(ct);
+    }
+
+    // Lượt đặt trước còn hiệu lực của độc giả cho một đầu sách (có tracking) để hoàn tất khi mượn.
+    public Task<Reservation?> GetActiveForReaderAsync(
+        int readerId,
+        int bookTitleId,
+        CancellationToken ct = default)
+    {
+        return Db.Reservations
+            .Where(r => r.ReaderId == readerId
+                        && r.BookTitleId == bookTitleId
+                        && (r.Status == ReservationStatus.DangCho
+                            || r.Status == ReservationStatus.SanSangNhanSach))
+            .OrderBy(r => r.ReservedAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    // Lượt đặt trước kèm đầu sách (có tracking) để hủy.
+    public Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default)
+    {
+        return Db.Reservations
+            .Include(r => r.BookTitle)
+            .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 }

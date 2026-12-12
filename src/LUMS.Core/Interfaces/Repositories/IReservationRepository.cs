@@ -17,4 +17,19 @@ public interface IReservationRepository : IRepository<Reservation>
     Task<Reservation?> GetNextPendingAsync(
     int bookTitleId,
     CancellationToken ct = default);
+
+    /// <summary>
+    /// Hàng chờ "Đang chờ" của một đầu sách, sắp theo hạng rồi thời điểm đặt, CÓ tracking (để đánh lại hạng khi
+    /// thêm/hủy lượt đặt trước — FR-01-05).
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> GetPendingQueueAsync(int bookTitleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lượt đặt trước còn hiệu lực (Đang chờ / Sẵn sàng nhận sách) của Độc giả cho một đầu sách, CÓ tracking — để hoàn tất
+    /// khi Độc giả mượn một bản sao "Sẵn sàng" của chính đầu sách đó (FR-02-01). Null nếu không có.
+    /// </summary>
+    Task<Reservation?> GetActiveForReaderAsync(int readerId, int bookTitleId, CancellationToken ct = default);
+
+    /// <summary>Lượt đặt trước theo Id kèm đầu sách, CÓ tracking (để hủy — FR-01-05). Null nếu không có.</summary>
+    Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default);
 }

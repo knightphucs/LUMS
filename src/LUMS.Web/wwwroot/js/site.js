@@ -114,6 +114,12 @@
     document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
         btn.addEventListener('click', function () { btn.closest('dialog').close(); });
     });
+    // Form cần xác nhận trước khi gửi (vd hủy đặt trước — FR-01-05).
+    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.getAttribute('data-confirm'))) { e.preventDefault(); }
+        });
+    });
     document.querySelectorAll('form[data-toast-on-submit]').forEach(function (form) {
         form.addEventListener('submit', function () { toast(form.getAttribute('data-toast-on-submit')); });
     });
