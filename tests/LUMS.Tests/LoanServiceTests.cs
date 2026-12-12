@@ -848,6 +848,110 @@ public async Task CheckInAsync_WhenBarcodeIsBlank_ThrowsDomainException()
         typeof(DomainException));
 }
 
+    // ===== FR-01-05: hàng chờ đặt trước khi trả / mượn sách =====
+
+    private Reservation AddReservation(
+        int id, int readerId, int bookId, ReservationStatus status, int queuePosition, int minutesAgo)
+    {
+        var r = new Reservation
+        {
+            Id = id, ReaderId = readerId, BookTitleId = bookId, Status = status,
+            QueuePosition = queuePosition, ReservedAt = _clock.Now.AddMinutes(-minutesAgo)
+        };
+        _reservations.Items.Add(r);
+        return r;
+    }
+
+    [Fact]
+    public async Task CheckInAsync_WhenReservationPromoted_RenumbersRemainingQueue()
+    {
+        var reader = AddReader();
+        var copy = AddCopy();
+        AddOpenLoan(3, copy, dueInDays: 2, reader);
+        var first = AddReservation(1, 77, copy.BookTitleId, ReservationStatus.DangCho, 1, minutesAgo: 30);
+        var second = AddReservation(2, 88, copy.BookTitleId, ReservationStatus.DangCho, 2, minutesAgo: 20);
+        var third = AddReservation(3, 99, copy.BookTitleId, ReservationStatus.DangCho, 3, minutesAgo: 10);
+
+        await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+        Assert.Equal(ReservationStatus.SanSangNhanSach, first.Status);
+        Assert.Equal(1, second.QueuePosition);
+        Assert.Equal(2, third.QueuePosition);
+    }
+
+    [Fact]
+    public async Task ProcessCirculationAsync_ReturningTwoCopiesOfSameTitle_HoldsOnePerReservation()
+    {
+        UsePolicy();
+        var reader = AddReader();
+        var a = AddCopy("LUMS-A-001");
+        var b = AddCopy("LUMS-A-002");
+        AddOpenLoan(1, a, dueInDays: 2, reader);
+        AddOpenLoan(2, b, dueInDays: 2, reader);
+        var first = AddReservation(1, 77, a.BookTitleId, ReservationStatus.DangCho, 1, minutesAgo: 30);
+        var second = AddReservation(2, 88, a.BookTitleId, ReservationStatus.DangCho, 2, minutesAgo: 20);
+        var third = AddReservation(3, 99, a.BookTitleId, ReservationStatus.DangCho, 3, minutesAgo: 10);
+
+        await CreateSut().ProcessCirculationAsync(null, new[] { "LUMS-A-001", "LUMS-A-002" }, LibrarianId);
+
+        Assert.Equal(ReservationStatus.SanSangNhanSach, first.Status);
+        Assert.Equal(ReservationStatus.SanSangNhanSach, second.Status);
+        Assert.Equal(ReservationStatus.DangCho, third.Status);
+        Assert.Equal(1, third.QueuePosition);
+        Assert.Equal(CopyStatus.DangGiuCho, a.Status);
+        Assert.Equal(CopyStatus.DangGiuCho, b.Status);
+    }
+
+    [Fact]
+    public async Task CheckOutAsync_AvailableCopy_WhileReaderIsWaitingInQueue_CompletesReservationAndRenumbers()
+    {
+        UsePolicy();
+        AddReader();
+        var copy = AddCopy();
+        var mine = AddReservation(1, ReaderId, copy.BookTitleId, ReservationStatus.DangCho, 1, minutesAgo: 30);
+        var other = AddReservation(2, 88, copy.BookTitleId, ReservationStatus.DangCho, 2, minutesAgo: 20);
+
+        await CreateSut().CheckOutAsync(ReaderCode, CopyCode, LibrarianId);
+
+        Assert.Equal(ReservationStatus.DaHoanTat, mine.Status);
+        Assert.Equal(1, other.QueuePosition);
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task CheckOutAsync_AvailableCopy_WhileAnotherCopyHeldForReader_PassesHoldToNextInQueue()
+    {
+        UsePolicy();
+        AddReader();
+        var available = AddCopy("LUMS-A-001");
+        var held = AddCopy("LUMS-A-002", CopyStatus.DangGiuCho);
+        var mine = AddReservation(1, ReaderId, available.BookTitleId, ReservationStatus.SanSangNhanSach, 1, minutesAgo: 30);
+        var next = AddReservation(2, 88, available.BookTitleId, ReservationStatus.DangCho, 2, minutesAgo: 20);
+
+        await CreateSut().CheckOutAsync(ReaderCode, "LUMS-A-001", LibrarianId);
+
+        Assert.Equal(ReservationStatus.DaHoanTat, mine.Status);
+        Assert.Equal(ReservationStatus.SanSangNhanSach, next.Status);
+        Assert.Equal(_clock.Today.AddDays(Reservation.HoldDays), next.HoldUntil);
+        Assert.Equal(CopyStatus.DangDuocMuon, available.Status);
+        Assert.Equal(CopyStatus.DangGiuCho, held.Status);
+    }
+
+    [Fact]
+    public async Task CheckOutAsync_AvailableCopy_WhileAnotherCopyHeldForReader_NoQueue_ReleasesHeldCopy()
+    {
+        UsePolicy();
+        AddReader();
+        var available = AddCopy("LUMS-A-001");
+        var held = AddCopy("LUMS-A-002", CopyStatus.DangGiuCho);
+        var mine = AddReservation(1, ReaderId, available.BookTitleId, ReservationStatus.SanSangNhanSach, 1, minutesAgo: 30);
+
+        await CreateSut().CheckOutAsync(ReaderCode, "LUMS-A-001", LibrarianId);
+
+        Assert.Equal(ReservationStatus.DaHoanTat, mine.Status);
+        Assert.Equal(CopyStatus.SanSang, held.Status);
+    }
+
     // ===== Ảnh bìa / ảnh đại diện trong DTO =====
 
     [Fact]

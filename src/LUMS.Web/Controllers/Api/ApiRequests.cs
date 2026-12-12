@@ -31,3 +31,7 @@ public record AddCopiesResult(IReadOnlyList<string> CopyIds);
 
 /// <summary>URL ảnh đại diện mới.</summary>
 public record AvatarResult(string AvatarImage);
+
+/// <summary>Đặt trước một đầu sách (FR-01-05).</summary>
+/// <param name="BookTitleId">Id đầu sách đang hết bản sao sẵn sàng.</param>
+public record CreateReservationRequest(int BookTitleId);

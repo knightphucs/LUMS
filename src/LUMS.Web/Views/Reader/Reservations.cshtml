@@ -1,0 +1,53 @@
+@model IReadOnlyList<ReservationDto>
+@{
+    ViewData["Title"] = "Đặt trước";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+}
+
+@* FR-01-05: xem và hủy các lượt đặt trước còn hiệu lực. *@
+<div class="reservations">
+    <h1 class="page-title">Sách đã đặt trước (@Model.Count lượt)</h1>
+
+    @if (!string.IsNullOrEmpty(flash))
+    {
+        <div class="alert alert--ok" role="status">@flash</div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert--danger" role="alert">@error</div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="empty">
+            <p><strong>Bạn chưa đặt trước cuốn sách nào.</strong></p>
+            <p>Khi mọi bản sao của một đầu sách đang được mượn, bấm "Đặt trước" ở trang chi tiết sách để vào hàng chờ.</p>
+            <p><a asp-controller="Books" asp-action="Index">Tra cứu sách</a></p>
+        </div>
+    }
+    else
+    {
+        <ul class="reservation-list">
+            @foreach (var r in Model)
+            {
+                <li class="reservation-list__item">
+                    <div class="reservation-list__info">
+                        <a class="reservation-list__title" asp-controller="Books" asp-action="Details" asp-route-id="@r.BookTitleId">@r.BookTitle</a>
+                        <div class="muted small">Ngày đặt: @r.ReservedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                        @if (r.Status == ReservationStatus.SanSangNhanSach && r.HoldUntil is { } until)
+                        {
+                            <div class="small">Vui lòng đến quầy nhận sách trước ngày <strong>@DisplayText.Date(until)</strong>.</div>
+                        }
+                    </div>
+                    <span class="badge @DisplayText.ReservationBadge(r.Status)">@DisplayText.ReservationName(r.Status, r.QueuePosition)</span>
+                    <form method="post" asp-controller="Reader" asp-action="CancelReservation" asp-route-id="@r.Id"
+                          data-confirm="Hủy đặt trước &quot;@r.BookTitle&quot;? Bạn sẽ mất vị trí trong hàng chờ.">
+                        <button type="submit" class="btn btn--outline-muted btn--sm">Hủy đặt trước</button>
+                    </form>
+                </li>
+            }
+        </ul>
+        <p class="muted small">Mỗi Độc giả được giữ tối đa một số lượt đặt trước theo quy định của thư viện; hủy bớt để đặt sách khác.</p>
+    }
+</div>

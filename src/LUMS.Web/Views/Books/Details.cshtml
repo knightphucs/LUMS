@@ -1,7 +1,11 @@
-@model BookDetailDto
+@model BookDetailsViewModel
 @{
-    var book = Model;
+    var book = Model.Book;
+    var mine = Model.MyReservation;
+    var isReader = User.IsInRole(AppRoles.Reader);
     ViewData["Title"] = book.Title;
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
 }
 
 <nav class="breadcrumb" aria-label="Breadcrumb">
@@ -11,6 +15,15 @@
     <span aria-hidden="true">&gt;</span>
     <span aria-current="page">@book.Title</span>
 </nav>
+
+@if (!string.IsNullOrEmpty(flash))
+{
+    <div class="alert alert--ok" role="status">@flash</div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
 
 <div class="detail">
     <div class="detail__cover-col">
@@ -38,9 +51,36 @@
         <p class="detail__desc">@(string.IsNullOrWhiteSpace(book.Description) ? "Chưa có mô tả cho đầu sách này." : book.Description)</p>
 
         <div class="detail__actions">
-            <button type="button" class="btn btn--accent" data-toast="Đặt trước (UC-01-05) sẽ được bổ sung ở giai đoạn sau.">Đặt trước (Reservation)</button>
+            @* FR-01-05: nút "Đặt trước" chỉ hiện khi mọi bản sao đang được mượn / giữ chỗ. *@
+            @if (mine is not null)
+            {
+                <a class="btn btn--outline" asp-controller="Reader" asp-action="Reservations">
+                    Đã đặt trước · @DisplayText.ReservationName(mine.Status, mine.QueuePosition)
+                </a>
+            }
+            else if (Model.IsReservable && isReader && Model.ReserveBlockedReason is null)
+            {
+                <form method="post" asp-controller="Reader" asp-action="Reserve">
+                    <input type="hidden" name="bookId" value="@book.Id" />
+                    <button type="submit" class="btn btn--accent">Đặt trước (Reservation)</button>
+                </form>
+            }
+            else if (Model.IsReservable && isReader)
+            {
+                <button type="button" class="btn btn--disabled" disabled aria-describedby="reserve-blocked">Đặt trước (Reservation)</button>
+            }
+            else if (Model.IsReservable && User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn--accent" asp-controller="Account" asp-action="Login"
+                   asp-route-returnUrl="@Url.Action("Details", "Books", new { id = book.Id })">Đăng nhập để đặt trước</a>
+            }
             <button type="button" class="btn btn--outline-muted" data-toast="Chức năng yêu thích chưa nằm trong phạm vi bản demo.">Thêm yêu thích</button>
         </div>
+
+        @if (Model.IsReservable && isReader && mine is null && Model.ReserveBlockedReason is not null)
+        {
+            <p class="muted small" id="reserve-blocked">@Model.ReserveBlockedReason</p>
+        }
 
         <div class="callout">
             Tình trạng:
@@ -50,7 +90,22 @@
             }
             else
             {
-                <text>Hết sách (0/@book.TotalCopies bản sao) — bạn có thể đặt trước để được giữ chỗ</text>
+                @if (mine is { Status: ReservationStatus.SanSangNhanSach })
+                {
+                    <text>Sách đã sẵn sàng cho bạn — vui lòng đến quầy nhận sách@(mine.HoldUntil is { } until ? $" trước ngày {DisplayText.Date(until)}" : "").</text>
+                }
+                else if (mine is not null)
+                {
+                    <text>Hết sách (0/@book.TotalCopies bản sao) — bạn đang ở hạng @mine.QueuePosition trong hàng chờ.</text>
+                }
+                else if (Model.IsReservable)
+                {
+                    <text>Hết sách (0/@book.TotalCopies bản sao) — bạn có thể đặt trước để được giữ chỗ khi sách được trả.</text>
+                }
+                else
+                {
+                    <text>Hiện không có bản sao nào có thể mượn (0/@book.TotalCopies bản sao).</text>
+                }
             }
         </div>
     </div>

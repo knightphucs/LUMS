@@ -25,4 +25,27 @@ public class ReservationsApiController : ControllerBase
     [HttpGet("mine")]
     public async Task<ActionResult<IReadOnlyList<ReservationDto>>> GetMine(CancellationToken ct) =>
         Ok(await _reservations.GetMyReservationsAsync(User.GetAccountId(), ct));
+
+    /// <summary>Đặt trước một đầu sách đang hết bản sao (FR-01-05). Vi phạm quy định → 409 kèm lý do.</summary>
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReservationDto>> Create(CreateReservationRequest request, CancellationToken ct)
+    {
+        var created = await _reservations.ReserveAsync(User.GetAccountId(), request.BookTitleId, ct);
+        return Created("/api/reservations/mine", created);
+    }
+
+    /// <summary>Hủy một lượt đặt trước của tôi (FR-01-05).</summary>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancel(int id, CancellationToken ct)
+    {
+        await _reservations.CancelAsync(id, User.GetAccountId(), ct);
+        return NoContent();
+    }
 }

@@ -1,3 +1,4 @@
+using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Models;
 using LUMS.Web.Security;
@@ -32,5 +33,52 @@ public class ReaderController : Controller
             TotalFine = activeLoans.Sum(l => l.OverdueFine) + unpaidFines
         };
         return View(model);
+    }
+
+    // GET /Reader/Reservations — xem / hủy đặt trước (FR-01-05)
+    public async Task<IActionResult> Reservations(CancellationToken ct)
+    {
+        var model = await _reservations.GetMyReservationsAsync(User.GetAccountId(), ct);
+        return View(model);
+    }
+
+    // POST /Reader/Reserve — nút "Đặt trước" ở trang chi tiết sách (UC-01-05)
+    [HttpPost]
+    public async Task<IActionResult> Reserve(int bookId, CancellationToken ct)
+    {
+        try
+        {
+            var created = await _reservations.ReserveAsync(User.GetAccountId(), bookId, ct);
+            TempData["Flash"] =
+                $"Đã đặt trước \"{created.BookTitle}\". Bạn đang ở hạng {created.QueuePosition} trong hàng chờ; " +
+                "khi sách được trả, lượt của bạn sẽ chuyển \"Sẵn sàng nhận sách\".";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+        catch (NotFoundException)
+        {
+            // Trang chi tiết tự hiện trang 404 "Không tìm thấy sách"; không đặt TempData để thông báo không rò sang trang khác.
+        }
+
+        return RedirectToAction("Details", "Books", new { id = bookId });
+    }
+
+    // POST /Reader/CancelReservation
+    [HttpPost]
+    public async Task<IActionResult> CancelReservation(int id, CancellationToken ct)
+    {
+        try
+        {
+            await _reservations.CancelAsync(id, User.GetAccountId(), ct);
+            TempData["Flash"] = "Đã hủy lượt đặt trước.";
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException or ForbiddenException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Reservations));
     }
 }
