@@ -65,6 +65,7 @@ public class DashboardService : IDashboardService
 
         return new AdminDashboardDto(
             active, overdue, fines, accounts, monthly, recentAccounts, recentLogs,
-            new PolicyDto(policy.MaxLoanDays, policy.MaxBooksPerReader, policy.MaxReservations, policy.FinePerDay));
+            new PolicyDto(policy.MaxLoanDays, policy.MaxBooksPerReader, policy.MaxReservations, policy.FinePerDay,
+                policy.DamageFee, policy.LossFee));
     }
 }

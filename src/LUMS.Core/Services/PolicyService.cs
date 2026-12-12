@@ -25,7 +25,7 @@ public class PolicyService : IPolicyService
     public async Task<PolicyDto> GetCurrentAsync(CancellationToken ct = default)
     {
         var p = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
-        return new PolicyDto(p.MaxLoanDays, p.MaxBooksPerReader, p.MaxReservations, p.FinePerDay);
+        return new PolicyDto(p.MaxLoanDays, p.MaxBooksPerReader, p.MaxReservations, p.FinePerDay, p.DamageFee, p.LossFee);
     }
 
 
@@ -52,10 +52,21 @@ public async Task UpdateAsync(
         errors[nameof(request.FinePerDay)] =
             "Mức phạt mỗi ngày phải lớn hơn 0 và không vượt quá 1.000.000 đồng.";
 
+    if (request.DamageFee is { } damage && (damage <= 0 || damage > PolicyConfiguration.MaxIncidentFee))
+        errors[nameof(request.DamageFee)] =
+            "Phí sách hỏng phải lớn hơn 0 và không vượt quá 10.000.000 đồng.";
+
+    if (request.LossFee is { } loss && (loss <= 0 || loss > PolicyConfiguration.MaxIncidentFee))
+        errors[nameof(request.LossFee)] =
+            "Phí mất sách phải lớn hơn 0 và không vượt quá 10.000.000 đồng.";
+
     if (errors.Count > 0)
         throw new PolicyValidationException(errors);
 
     var now = _clock.Now;
+    var current = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
+    var damageFee = request.DamageFee ?? current.DamageFee;
+    var lossFee = request.LossFee ?? current.LossFee;
 
     await _policies.AddAsync(new PolicyConfiguration
     {
@@ -63,6 +74,8 @@ public async Task UpdateAsync(
         MaxBooksPerReader = request.MaxBooksPerReader,
         MaxReservations = request.MaxReservations,
         FinePerDay = request.FinePerDay,
+        DamageFee = damageFee,
+        LossFee = lossFee,
         UpdatedById = adminId,
         EffectiveFrom = now
     }, ct);
@@ -70,7 +83,7 @@ public async Task UpdateAsync(
     await _logs.AddAsync(new SystemLog
     {
         AccountId = adminId,
-        Action = $"Cập nhật cấu hình: Số ngày mượn tối đa = {request.MaxLoanDays}; Số sách mượn cùng lúc = {request.MaxBooksPerReader}; Số lượt đặt trước tối đa = {request.MaxReservations}; Mức phạt mỗi ngày = {request.FinePerDay}",
+        Action = $"Cập nhật cấu hình: Số ngày mượn tối đa = {request.MaxLoanDays}; Số sách mượn cùng lúc = {request.MaxBooksPerReader}; Số lượt đặt trước tối đa = {request.MaxReservations}; Mức phạt mỗi ngày = {request.FinePerDay}; Phí sách hỏng = {damageFee}; Phí mất sách = {lossFee}",
         RelatedObject = "PolicyConfiguration",
         Timestamp = now
     }, ct);

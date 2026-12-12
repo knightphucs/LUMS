@@ -92,6 +92,20 @@ public static class DisplayText
         _ => Neutral
     };
 
+    public static string FineTypeName(FineType type) => type switch
+    {
+        FineType.TreHan => "Trễ hạn",
+        FineType.Hong => "Hỏng",
+        FineType.Mat => "Mất",
+        _ => type.ToString()
+    };
+
+    public static string PaymentStatusName(PaymentStatus status) =>
+        status == PaymentStatus.DaThanhToan ? "Đã thanh toán" : "Chưa thanh toán";
+
+    public static string PaymentStatusBadge(PaymentStatus status) =>
+        status == PaymentStatus.DaThanhToan ? Ok : Danger;
+
     public static string Money(decimal amount) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N0}", amount).Replace(',', '.') + "đ";
 

@@ -15,6 +15,10 @@ public class PolicyConfigurationConfiguration : IEntityTypeConfiguration<PolicyC
         b.Property(x => x.MaxBooksPerReader).HasColumnName("SoSachMuonToiDa");
         b.Property(x => x.MaxReservations).HasColumnName("SoDatTruocToiDa");
         b.Property(x => x.FinePerDay).HasColumnName("MucPhatMoiNgay").HasColumnType("decimal(12,0)");
+        b.Property(x => x.DamageFee).HasColumnName("PhiSachHong").HasColumnType("decimal(12,0)")
+            .HasDefaultValue(PolicyConfiguration.DefaultDamageFee);
+        b.Property(x => x.LossFee).HasColumnName("PhiMatSach").HasColumnType("decimal(12,0)")
+            .HasDefaultValue(PolicyConfiguration.DefaultLossFee);
         b.Property(x => x.UpdatedById).HasColumnName("NguoiCapNhat");
         b.Property(x => x.EffectiveFrom).HasColumnName("NgayApDung");
 

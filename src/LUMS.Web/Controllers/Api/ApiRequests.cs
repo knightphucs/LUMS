@@ -31,3 +31,10 @@ public record AddCopiesResult(IReadOnlyList<string> CopyIds);
 
 /// <summary>URL ảnh đại diện mới.</summary>
 public record AvatarResult(string AvatarImage);
+
+/// <summary>Ghi nhận bản sao đang được mượn bị Hỏng / Mất (FR-02-04).</summary>
+/// <param name="CopyId">Mã bản sao.</param>
+/// <param name="Type"><c>Hong</c> hoặc <c>Mat</c>.</param>
+/// <param name="Amount">Số tiền phạt (VND); bỏ trống = phí mặc định theo Quy định.</param>
+/// <param name="Note">Ghi chú (tối đa 500 ký tự).</param>
+public record RecordIncidentApiRequest(string CopyId, FineType Type, decimal? Amount = null, string? Note = null);

@@ -1,0 +1,187 @@
+@model FinesViewModel
+@{
+    ViewData["Title"] = "Phạt & Hỏng/Mất";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+    var p = Model.Preview;
+    var type = Model.Incident?.Type ?? FineType.Hong;
+    var amount = Model.Incident is { Amount: > 0 } inc ? inc.Amount : (p?.DefaultFee(type) ?? 0m);
+}
+
+@* Wireframe 07 · Xử lý phạt & sách Hỏng/Mất (FR-02-04 / UC-02-04).
+   Khung 1: tra bản sao đang được mượn → chọn loại sự cố, chỉnh số tiền, ghi chú → lập phiếu phạt.
+   Khung 2: danh sách phiếu phạt, nút "Thu tiền" đánh dấu "Đã thanh toán". *@
+<div class="fines">
+    @if (!string.IsNullOrEmpty(flash))
+    {
+        <div class="alert alert--ok" role="status">@flash</div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert--danger" role="alert">@error</div>
+    }
+
+    <section class="panel fines__incident" aria-labelledby="incident-title">
+        <h2 class="panel__title" id="incident-title">Ghi nhận sách Hỏng / Mất</h2>
+
+        <form method="get" asp-action="Fines" class="fines__lookup" autocomplete="off">
+            <label class="sr-only" for="copyId">Mã bản sao (Copy ID)</label>
+            <input id="copyId" name="copyId" value="@Model.CopyId" placeholder="Quét hoặc nhập mã bản sao đang được mượn..."
+                   autofocus="@(p is null)" required />
+            <button type="submit" class="btn btn--outline-muted">Tra cứu</button>
+        </form>
+
+        @if (!string.IsNullOrEmpty(Model.IncidentError))
+        {
+            <div class="alert alert--danger" role="alert">@Model.IncidentError</div>
+        }
+
+        @if (p is not null)
+        {
+            <dl class="info-list fines__facts">
+                <dt>Sách</dt><dd>@p.BookTitle <span class="muted">(@p.CopyId)</span></dd>
+                <dt>Người mượn</dt><dd>@p.ReaderName <span class="muted">(@p.ReaderCode)</span></dd>
+                <dt>Hạn trả</dt>
+                <dd class="@(p.OverdueDays > 0 ? "text-danger" : "")">
+                    @DisplayText.Date(p.DueDate)
+                    @if (p.OverdueDays > 0)
+                    {
+                        <text>— quá hạn @p.OverdueDays ngày, sẽ lập thêm phiếu phạt trễ hạn @DisplayText.Money(p.OverdueFine)</text>
+                    }
+                </dd>
+            </dl>
+
+            <form method="post" asp-action="RecordIncident" class="fines__form" data-incident-form
+                  data-damage-fee="@p.DamageFee.ToString("0")" data-loss-fee="@p.LossFee.ToString("0")">
+                <input type="hidden" name="CopyId" value="@p.CopyId" />
+
+                <fieldset class="fines__types">
+                    <legend>Loại sự cố</legend>
+                    <label class="fines__type">
+                        <input type="radio" name="Type" value="@FineType.Hong" checked="@(type == FineType.Hong)" />
+                        Hỏng <span class="muted small">(mặc định @DisplayText.Money(p.DamageFee))</span>
+                    </label>
+                    <label class="fines__type">
+                        <input type="radio" name="Type" value="@FineType.Mat" checked="@(type == FineType.Mat)" />
+                        Mất <span class="muted small">(mặc định @DisplayText.Money(p.LossFee))</span>
+                    </label>
+                </fieldset>
+
+                <div class="form-row fines__row">
+                    <div class="field">
+                        <label for="Amount">Số tiền phạt (VND)</label>
+                        <input id="Amount" name="Amount" type="number" min="1000" max="10000000" step="1000"
+                               inputmode="numeric" value="@amount.ToString("0")" required data-incident-amount />
+                        <span class="muted small">Tự tính theo Quy định; Thủ thư có thể chỉnh.</span>
+                    </div>
+                    <div class="field fines__note">
+                        <label for="Note">Ghi chú</label>
+                        <textarea id="Note" name="Note" rows="2" maxlength="@RecordIncidentRequest.NoteMaxLength"
+                                  placeholder="Ví dụ: rách bìa, ướt nước, Độc giả báo mất...">@Model.Incident?.Note</textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn--primary">Lập phiếu phạt</button>
+            </form>
+        }
+        else if (string.IsNullOrEmpty(Model.IncidentError))
+        {
+            <p class="muted small">Chỉ ghi nhận cho bản sao đang được mượn: phiếu phạt lập cho người mượn, khoản mượn được đóng
+                và bản sao chuyển "Hỏng"/"Mất".</p>
+        }
+    </section>
+
+    <section class="panel fines__list" aria-labelledby="list-title">
+        <div class="panel__head">
+            <h2 class="panel__title" id="list-title">
+                Phiếu phạt @(Model.ShowAll ? "" : "chưa thanh toán")
+                @if (!string.IsNullOrEmpty(Model.ReaderCode))
+                {
+                    <span class="muted">· @Model.ReaderCode</span>
+                }
+            </h2>
+            @if (Model.UnpaidTotal > 0)
+            {
+                <span class="text-danger">Còn nợ: <strong>@DisplayText.Money(Model.UnpaidTotal)</strong></span>
+            }
+        </div>
+
+        <form method="get" asp-action="Fines" class="toolbar fines__filter">
+            <label class="sr-only" for="readerCode">Mã thẻ / email Độc giả</label>
+            <input id="readerCode" name="readerCode" value="@Model.ReaderCode" placeholder="Lọc theo mã thẻ / email Độc giả" />
+            <label class="fines__check">
+                <input type="checkbox" name="all" value="true" checked="@Model.ShowAll" /> Hiện cả phiếu đã thanh toán
+            </label>
+            <button type="submit" class="btn btn--outline-muted btn--sm">Lọc</button>
+            @if (!string.IsNullOrEmpty(Model.ReaderCode) || Model.ShowAll)
+            {
+                <a class="btn btn--outline-muted btn--sm" asp-action="Fines">Bỏ lọc</a>
+            }
+        </form>
+
+        @if (Model.Fines.Count == 0)
+        {
+            <p class="muted">Không có phiếu phạt nào@(Model.ShowAll ? "" : " chưa thanh toán").</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Phiếu</th>
+                            <th>Độc giả</th>
+                            <th>Loại</th>
+                            <th>Sách / bản sao</th>
+                            <th>Ngày lập</th>
+                            <th class="num">Số tiền</th>
+                            <th>Trạng thái</th>
+                            <th><span class="sr-only">Hành động</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in Model.Fines)
+                        {
+                            <tr>
+                                <td>#@f.Id</td>
+                                <td>@f.ReaderName<div class="muted small">@f.ReaderCode</div></td>
+                                <td>@DisplayText.FineTypeName(f.Type)</td>
+                                <td>
+                                    @(f.BookTitle ?? "—")
+                                    @if (!string.IsNullOrEmpty(f.CopyId))
+                                    {
+                                        <div class="muted small">@f.CopyId</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(f.Note))
+                                    {
+                                        <div class="muted small">@f.Note</div>
+                                    }
+                                </td>
+                                <td>@f.HandledAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="num">@DisplayText.Money(f.Amount)</td>
+                                <td>
+                                    <span class="badge @DisplayText.PaymentStatusBadge(f.PaymentStatus)">@DisplayText.PaymentStatusName(f.PaymentStatus)</span>
+                                    @if (f.PaidAt is { } paid)
+                                    {
+                                        <div class="muted small">@paid.ToString("dd/MM/yyyy HH:mm")</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (f.PaymentStatus == PaymentStatus.ChuaThanhToan)
+                                    {
+                                        <form method="post" asp-action="PayFine">
+                                            <input type="hidden" name="id" value="@f.Id" />
+                                            <input type="hidden" name="readerCode" value="@Model.ReaderCode" />
+                                            <input type="hidden" name="all" value="@(Model.ShowAll ? "true" : "false")" />
+                                            <button type="submit" class="btn btn--outline btn--sm">Thu tiền</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

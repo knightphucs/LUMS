@@ -218,6 +218,21 @@
         button.addEventListener('click', function () { window.print(); });
     });
 
+    // Phạt & Hỏng/Mất (FR-02-04): đổi loại sự cố → điền phí mặc định theo Quy định,
+    // trừ khi Thủ thư đã tự sửa số tiền (khác phí mặc định của loại đang chọn).
+    document.querySelectorAll('form[data-incident-form]').forEach(function (form) {
+        var amount = form.querySelector('[data-incident-amount]');
+        var fees = { Hong: form.getAttribute('data-damage-fee'), Mat: form.getAttribute('data-loss-fee') };
+        var current = form.querySelector('input[name="Type"]:checked');
+        var lastDefault = current ? fees[current.value] : null;
+        form.querySelectorAll('input[name="Type"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                if (amount.value === '' || amount.value === lastDefault) { amount.value = fees[radio.value]; }
+                lastDefault = fees[radio.value];
+            });
+        });
+    });
+
     // Server trả lại trang kèm lỗi / gợi ý gộp → tự mở lại hộp thoại tương ứng.
     document.querySelectorAll('dialog[data-open-on-load="true"]').forEach(function (dialog) {
         if (typeof dialog.showModal === 'function') { dialog.showModal(); }

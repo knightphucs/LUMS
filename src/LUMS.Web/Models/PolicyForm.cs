@@ -23,4 +23,14 @@ public class PolicyForm
     [Range(1, 1_000_000, ErrorMessage = "Mức phạt mỗi ngày phải lớn hơn 0 và không vượt quá 1.000.000 đồng.")]
     [Display(Name = "Mức phạt / ngày (VND)")]
     public decimal? FinePerDay { get; set; }
+
+    [Required(ErrorMessage = "Nhập phí sách hỏng.")]
+    [Range(1, 10_000_000, ErrorMessage = "Phí sách hỏng phải lớn hơn 0 và không vượt quá 10.000.000 đồng.")]
+    [Display(Name = "Phí sách hỏng (VND)")]
+    public decimal? DamageFee { get; set; }
+
+    [Required(ErrorMessage = "Nhập phí mất sách.")]
+    [Range(1, 10_000_000, ErrorMessage = "Phí mất sách phải lớn hơn 0 và không vượt quá 10.000.000 đồng.")]
+    [Display(Name = "Phí mất sách (VND)")]
+    public decimal? LossFee { get; set; }
 }
