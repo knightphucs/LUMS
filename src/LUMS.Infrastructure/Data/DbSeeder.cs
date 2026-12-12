@@ -53,6 +53,8 @@ public static class DbSeeder
             MaxBooksPerReader = 5,
             MaxReservations = 3,
             FinePerDay = 5000m,
+            DamageFee = PolicyConfiguration.DefaultDamageFee,
+            LossFee = PolicyConfiguration.DefaultLossFee,
             UpdatedById = admin.Id,
             EffectiveFrom = now.AddDays(-30)
         });
@@ -206,7 +208,8 @@ public static class DbSeeder
                 Amount = 15000m,
                 Note = "Trả trễ 3 ngày",
                 HandledAt = now.AddMinutes(-5),
-                PaymentStatus = PaymentStatus.DaThanhToan
+                PaymentStatus = PaymentStatus.DaThanhToan,
+                PaidAt = now.AddMinutes(-5)
             },
             new Fine
             {
@@ -217,7 +220,8 @@ public static class DbSeeder
                 Amount = 50000m,
                 Note = "Rách bìa",
                 HandledAt = now.AddMinutes(-30),
-                PaymentStatus = PaymentStatus.DaThanhToan
+                PaymentStatus = PaymentStatus.DaThanhToan,
+                PaidAt = now.AddMinutes(-30)
             });
 
         db.SystemLogs.AddRange(

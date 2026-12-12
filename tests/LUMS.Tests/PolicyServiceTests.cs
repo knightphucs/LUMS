@@ -136,4 +136,57 @@ public async Task GetCurrentAsync_WhenNoPolicyConfigured_ReturnsDefaultPolicy()
     Assert.Equal(3, result.MaxReservations);
     Assert.Equal(5000m, result.FinePerDay);
 }
+
+    // ===== FR-02-04: phí sách Hỏng/Mất =====
+
+    [Fact]
+    public async Task UpdateAsync_WithIncidentFees_SavesAndLogsThem()
+    {
+        await CreateSut().UpdateAsync(new UpdatePolicyRequest(14, 5, 3, 5000m, DamageFee: 70_000m, LossFee: 300_000m), 10);
+
+        var policy = Assert.Single(_policies.Items);
+        Assert.Equal(70_000m, policy.DamageFee);
+        Assert.Equal(300_000m, policy.LossFee);
+        Assert.Contains("300000", _logs.Items.Single().Action);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithoutIncidentFees_KeepsCurrentValues()
+    {
+        _policies.Items.Add(new PolicyConfiguration
+        {
+            MaxLoanDays = 14, MaxBooksPerReader = 5, MaxReservations = 3, FinePerDay = 5000m,
+            DamageFee = 80_000m, LossFee = 400_000m
+        });
+
+        await CreateSut().UpdateAsync(new UpdatePolicyRequest(21, 5, 3, 5000m), 10);
+
+        var latest = _policies.Items.Last();
+        Assert.Equal(21, latest.MaxLoanDays);
+        Assert.Equal(80_000m, latest.DamageFee);
+        Assert.Equal(400_000m, latest.LossFee);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NoPolicyYet_WithoutIncidentFees_UsesDefaults()
+    {
+        await CreateSut().UpdateAsync(new UpdatePolicyRequest(14, 5, 3, 5000m), 10);
+
+        var policy = Assert.Single(_policies.Items);
+        Assert.Equal(PolicyConfiguration.DefaultDamageFee, policy.DamageFee);
+        Assert.Equal(PolicyConfiguration.DefaultLossFee, policy.LossFee);
+    }
+
+    [Theory]
+    [InlineData(0, 200000, "DamageFee")]
+    [InlineData(50000, 10000001, "LossFee")]
+    public async Task UpdateAsync_InvalidIncidentFee_ThrowsWithFieldError(int damage, int loss, string field)
+    {
+        var ex = await Assert.ThrowsAsync<PolicyValidationException>(() =>
+            CreateSut().UpdateAsync(new UpdatePolicyRequest(14, 5, 3, 5000m, damage, loss), 10));
+
+        Assert.True(ex.Errors.ContainsKey(field));
+        Assert.Empty(_policies.Items);
+        Assert.Equal(0, _uow.SaveCount);
+    }
 }

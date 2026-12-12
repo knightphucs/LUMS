@@ -10,13 +10,28 @@ public sealed class FakeFineRepository : IFineRepository
 
     public Task<decimal> SumCollectedAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
         Task.FromResult(Items
-            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan && f.HandledAt >= from && f.HandledAt < to)
+            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan
+                        && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
             .Sum(f => f.Amount));
 
     public Task<decimal> SumUnpaidByReaderAsync(int readerId, CancellationToken ct = default) =>
         Task.FromResult(Items
             .Where(f => f.ReaderId == readerId && f.PaymentStatus == PaymentStatus.ChuaThanhToan)
             .Sum(f => f.Amount));
+
+    public Task<IReadOnlyList<Fine>> SearchAsync(
+        string? readerCode, bool unpaidOnly, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Fine>>(Items
+            .Where(f => string.IsNullOrWhiteSpace(readerCode)
+                        || f.Reader?.Code == readerCode.Trim() || f.Reader?.Email == readerCode.Trim())
+            .Where(f => !unpaidOnly || f.PaymentStatus == PaymentStatus.ChuaThanhToan)
+            .OrderByDescending(f => f.HandledAt)
+            .ThenByDescending(f => f.Id)
+            .Take(take)
+            .ToList());
+
+    public Task<Fine?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(f => f.Id == id));
 
     public Task<Fine?> GetByIdAsync(object id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(f => f.Id.Equals(id)));

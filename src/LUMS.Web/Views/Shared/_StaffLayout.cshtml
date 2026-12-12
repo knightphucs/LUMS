@@ -16,6 +16,7 @@
                 }
                 <a class="@ViewContext.ActiveClass("Staff", "Books")" asp-controller="Staff" asp-action="Books">Kho sách</a>
                 <a class="@(ViewContext.ActiveClass("Staff", "Circulation") + ViewContext.ActiveClass("Staff", "CheckOut"))" asp-controller="Staff" asp-action="Circulation">Mượn/Trả</a>
+                <a class="@ViewContext.ActiveClass("Staff", "Fines")" asp-controller="Staff" asp-action="Fines">Phạt &amp; Hỏng/Mất</a>
                 <a asp-controller="Books" asp-action="Index">Tra cứu OPAC</a>
             </nav>
             <div class="topbar__actions">

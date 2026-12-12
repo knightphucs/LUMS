@@ -250,6 +250,10 @@ namespace LUMS.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("GhiChu");
 
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NgayThanhToan");
+
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -348,6 +352,12 @@ namespace LUMS.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("DamageFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(12,0)")
+                        .HasDefaultValue(50000m)
+                        .HasColumnName("PhiSachHong");
+
                     b.Property<DateTime>("EffectiveFrom")
                         .HasColumnType("datetime2")
                         .HasColumnName("NgayApDung");
@@ -355,6 +365,12 @@ namespace LUMS.Infrastructure.Migrations
                     b.Property<decimal>("FinePerDay")
                         .HasColumnType("decimal(12,0)")
                         .HasColumnName("MucPhatMoiNgay");
+
+                    b.Property<decimal>("LossFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(12,0)")
+                        .HasDefaultValue(200000m)
+                        .HasColumnName("PhiMatSach");
 
                     b.Property<int>("MaxBooksPerReader")
                         .HasColumnType("int")
