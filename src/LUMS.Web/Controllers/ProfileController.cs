@@ -73,6 +73,49 @@ TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
         ChangePasswordRequest request,
         CancellationToken ct)
     {
+        // Validate on the server before calling the service.
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+        {
+            TempData["Error"] = "Vui lòng nhập mật khẩu hiện tại.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (string.IsNullOrEmpty(request.NewPassword))
+        {
+            TempData["Error"] = "Vui lòng nhập mật khẩu mới.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (request.NewPassword.Length < 8)
+        {
+            TempData["Error"] = "Mật khẩu mới phải có ít nhất 8 ký tự.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (string.Equals(
+                request.CurrentPassword,
+                request.NewPassword,
+                StringComparison.Ordinal))
+        {
+            TempData["Error"] = "Mật khẩu mới không được trùng mật khẩu hiện tại.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (string.IsNullOrEmpty(request.ConfirmNewPassword))
+        {
+            TempData["Error"] = "Vui lòng xác nhận mật khẩu mới.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!string.Equals(
+                request.NewPassword,
+                request.ConfirmNewPassword,
+                StringComparison.Ordinal))
+        {
+            TempData["Error"] = "Mật khẩu xác nhận không khớp.";
+            return RedirectToAction(nameof(Index));
+        }
+
         if (!ModelState.IsValid)
         {
             TempData["Error"] = ModelState.Values

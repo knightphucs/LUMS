@@ -14,9 +14,10 @@ public class ProfileServiceTests
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeFileStorage _files = new();
     private readonly FakePasswordHasher _hasher = new();
+    private readonly FakeSystemLogRepository _systemLogs = new();
 
     private ProfileService CreateSut() =>
-        new(_accounts, _hasher, _uow, _files);
+        new(_accounts, _hasher, _uow, _files, _systemLogs);
 
     private Account AddReader(string? avatar = null)
     {
@@ -80,7 +81,7 @@ public class ProfileServiceTests
 
         var request = new UpdateProfileRequest(
             "  Nguyễn Văn B  ",
-            "  b@lums.edu.vn  ",
+            "  B@LUMS.EDU.VN  ",
             " 0912345678 ");
 
         await CreateSut().UpdateProfileAsync(7, request);
@@ -95,6 +96,10 @@ public class ProfileServiceTests
         Assert.Equal(ReaderType.SinhVien, account.ReaderType);
 
         Assert.Equal(1, _uow.SaveCount);
+        var log = Assert.Single(_systemLogs.Items);
+        Assert.Equal(7, log.AccountId);
+        Assert.Equal("Cập nhật thông tin cá nhân", log.Action);
+        Assert.Equal("Profile", log.RelatedObject);
     }
 
     [Fact]
@@ -159,6 +164,12 @@ public class ProfileServiceTests
         Assert.Equal(_hasher.Hash("new-password"), account.PasswordHash);
         Assert.NotEqual("new-password", account.PasswordHash);
         Assert.Equal(1, _uow.SaveCount);
+        var log = Assert.Single(_systemLogs.Items);
+        Assert.Equal(7, log.AccountId);
+        Assert.Equal("Đổi mật khẩu", log.Action);
+        Assert.Equal("Profile", log.RelatedObject);
+        Assert.DoesNotContain("new-password", log.Action);
+        Assert.DoesNotContain("new-password", log.RelatedObject ?? string.Empty);
     }
 
     [Fact]
@@ -197,6 +208,46 @@ public class ProfileServiceTests
         Assert.Equal("Mật khẩu xác nhận không khớp.", ex.Message);
         Assert.Equal(oldHash, account.PasswordHash);
         Assert.Equal(0, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task ChangePassword_NewPasswordTooShort_Throws_NoSave()
+    {
+        var account = AddReader();
+        var oldHash = account.PasswordHash;
+
+        var request = new ChangePasswordRequest(
+            "old-password",
+            "short",
+            "short");
+
+        var ex = await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().ChangePasswordAsync(7, request));
+
+        Assert.Equal("Mật khẩu phải có ít nhất 8 ký tự.", ex.Message);
+        Assert.Equal(oldHash, account.PasswordHash);
+        Assert.Equal(0, _uow.SaveCount);
+        Assert.Empty(_systemLogs.Items);
+    }
+
+    [Fact]
+    public async Task ChangePassword_NewPasswordSameAsCurrent_Throws_NoSave()
+    {
+        var account = AddReader();
+        var oldHash = account.PasswordHash;
+
+        var request = new ChangePasswordRequest(
+            "old-password",
+            "old-password",
+            "old-password");
+
+        var ex = await Assert.ThrowsAsync<DomainException>(
+            () => CreateSut().ChangePasswordAsync(7, request));
+
+        Assert.Equal("Mật khẩu mới không được trùng mật khẩu hiện tại.", ex.Message);
+        Assert.Equal(oldHash, account.PasswordHash);
+        Assert.Equal(0, _uow.SaveCount);
+        Assert.Empty(_systemLogs.Items);
     }
 
     [Fact]
