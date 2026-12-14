@@ -1,0 +1,81 @@
+@model AccountsViewModel
+@{
+    ViewData["Title"] = "Quản lý tài khoản";
+    var currentPage = Model.Result.Page;
+    var initialRole = Model.Role?.ToString() ?? "";
+    var initialStatus = Model.Status?.ToString() ?? "";
+    var editId = Model.EditId?.ToString() ?? "";
+    var create = Model.Form is not null && Model.EditId is null;
+}
+
+<section class="account-management"
+         data-account-management
+         data-current-account-id="@Model.CurrentAccountId"
+         data-initial-role="@initialRole"
+         data-initial-status="@initialStatus"
+         data-edit-id="@editId"
+         data-create="@(create ? "true" : "false")">
+    <div class="toolbar account-management__heading">
+        <div>
+            <h2 class="panel__title panel__title--lg">Quản lý tài khoản</h2>
+            <p class="muted small">Tạo tài khoản, phân quyền và xử lý đăng ký mới.</p>
+        </div>
+        <span class="toolbar__spacer"></span>
+        <button type="button" class="btn btn--primary" data-account-create>+ Tạo tài khoản mới</button>
+    </div>
+
+    <div class="account-filters" role="search" aria-label="Lọc tài khoản">
+        <div class="field account-filters__keyword">
+            <label for="account-keyword">Tìm theo tên / MSSV / email</label>
+            <input id="account-keyword" type="search" maxlength="150" placeholder="Nhập từ khóa..." data-account-keyword />
+        </div>
+        <div class="field">
+            <label for="account-role-filter">Vai trò</label>
+            <select id="account-role-filter" data-account-role>
+                <option value="">Tất cả vai trò</option>
+                <option value="DocGia">Độc giả</option>
+                <option value="ThuThu">Thủ thư</option>
+                <option value="Admin">Admin</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="account-status-filter">Trạng thái</label>
+            <select id="account-status-filter" data-account-status>
+                <option value="">Tất cả trạng thái</option>
+                <option value="HoatDong">Hoạt động</option>
+                <option value="Khoa">Đã khóa</option>
+                <option value="ChoXacNhan">Chờ xác nhận</option>
+            </select>
+        </div>
+        <button type="button" class="btn btn--outline-muted" data-account-reset>Đặt lại</button>
+    </div>
+
+    <div class="account-table-meta">
+        <span class="muted small" data-account-count>Đang tải danh sách...</span>
+        <span class="muted small" data-account-page-label></span>
+    </div>
+    <div class="table-wrap account-table-wrap">
+        <table class="table account-table">
+            <thead>
+                <tr>
+                    <th>MSSV / Mã NV</th>
+                    <th>Họ tên</th>
+                    <th>Email</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Hành động</th>
+                </tr>
+            </thead>
+            <tbody data-account-rows>
+                <tr><td colspan="6" class="muted center">Đang tải tài khoản...</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <nav class="account-pagination" aria-label="Phân trang tài khoản">
+        <button type="button" class="btn btn--outline-muted btn--sm" data-account-prev disabled>Trước</button>
+        <span class="muted small" data-account-page>Trang 1</span>
+        <button type="button" class="btn btn--outline-muted btn--sm" data-account-next disabled>Sau</button>
+    </nav>
+</section>
+
+<partial name="_AccountDialog" model="Model" />

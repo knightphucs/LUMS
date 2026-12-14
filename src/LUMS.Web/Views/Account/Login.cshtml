@@ -45,7 +45,7 @@
                 <button type="button" class="field__toggle" data-toggle-password aria-label="Hiện/ẩn mật khẩu">Hiện</button>
             </div>
             <span class="field__error" asp-validation-for="Password"></span>
-            <a class="field__help" href="#" data-toast="Chức năng quên mật khẩu chưa nằm trong phạm vi bản demo.">Quên mật khẩu?</a>
+            <a class="field__help" asp-controller="PasswordReset" asp-action="ForgotPassword">Quên mật khẩu?</a>
         </div>
 
         <label class="check">

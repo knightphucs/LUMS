@@ -11,11 +11,17 @@ public static class DependencyInjection
         services.AddScoped<IBookService, BookService>();
         services.AddScoped<ILoanService, LoanService>();
         services.AddScoped<IReservationService, ReservationService>();
+        services.AddScoped<IFavoriteService, FavoriteService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IPolicyService, PolicyService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IFineService, FineService>();
+        services.AddScoped<ISystemLogService, SystemLogService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<IInventoryExportService, InventoryExportService>();
 
         return services;
     }

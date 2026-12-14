@@ -19,6 +19,7 @@ public class FineConfiguration : IEntityTypeConfiguration<Fine>
         b.Property(x => x.Amount).HasColumnName("SoTien").HasColumnType("decimal(12,0)");
         b.Property(x => x.Note).HasColumnName("GhiChu");
         b.Property(x => x.HandledAt).HasColumnName("NgayXuLy");
+        b.Property(x => x.PaidAt).HasColumnName("NgayThanhToan");
         b.Property(x => x.PaymentStatus).HasColumnName("TrangThaiThanhToan").HasConversion<string>().HasMaxLength(20).IsUnicode(false);
 
         b.HasOne(x => x.Loan).WithMany().HasForeignKey(x => x.LoanId);

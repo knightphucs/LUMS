@@ -215,6 +215,37 @@ namespace LUMS.Infrastructure.Migrations
                     b.ToTable("BAN_SAO", (string)null);
                 });
 
+            modelBuilder.Entity("LUMS.Core.Entities.FavoriteBook", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("MaYeuThich");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NgayThem");
+
+                    b.Property<int>("BookTitleId")
+                        .HasColumnType("int")
+                        .HasColumnName("MaDauSach");
+
+                    b.Property<int>("ReaderId")
+                        .HasColumnType("int")
+                        .HasColumnName("MaDocGia");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookTitleId");
+
+                    b.HasIndex("ReaderId", "BookTitleId")
+                        .IsUnique();
+
+                    b.ToTable("YEU_THICH", (string)null);
+                });
+
             modelBuilder.Entity("LUMS.Core.Entities.Fine", b =>
                 {
                     b.Property<int>("Id")
@@ -249,6 +280,10 @@ namespace LUMS.Infrastructure.Migrations
                     b.Property<string>("Note")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("GhiChu");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NgayThanhToan");
 
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
@@ -348,6 +383,12 @@ namespace LUMS.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("DamageFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(12,0)")
+                        .HasDefaultValue(50000m)
+                        .HasColumnName("PhiSachHong");
+
                     b.Property<DateTime>("EffectiveFrom")
                         .HasColumnType("datetime2")
                         .HasColumnName("NgayApDung");
@@ -355,6 +396,12 @@ namespace LUMS.Infrastructure.Migrations
                     b.Property<decimal>("FinePerDay")
                         .HasColumnType("decimal(12,0)")
                         .HasColumnName("MucPhatMoiNgay");
+
+                    b.Property<decimal>("LossFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(12,0)")
+                        .HasDefaultValue(200000m)
+                        .HasColumnName("PhiMatSach");
 
                     b.Property<int>("MaxBooksPerReader")
                         .HasColumnType("int")
@@ -470,6 +517,25 @@ namespace LUMS.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("BookTitle");
+                });
+
+            modelBuilder.Entity("LUMS.Core.Entities.FavoriteBook", b =>
+                {
+                    b.HasOne("LUMS.Core.Entities.BookTitle", "BookTitle")
+                        .WithMany()
+                        .HasForeignKey("BookTitleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMS.Core.Entities.Account", "Reader")
+                        .WithMany()
+                        .HasForeignKey("ReaderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BookTitle");
+
+                    b.Navigation("Reader");
                 });
 
             modelBuilder.Entity("LUMS.Core.Entities.Fine", b =>

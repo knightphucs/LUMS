@@ -1,0 +1,56 @@
+@model SystemLogViewModel
+@{
+    ViewData["Title"] = "Nhật ký hệ thống";
+    var error = TempData["Error"] as string;
+    var hasFilter = Model.From is not null || Model.To is not null || !string.IsNullOrWhiteSpace(Model.Keyword);
+}
+
+@* FR-03-04: nhật ký đầy đủ; Dashboard chỉ hiện vài dòng mới nhất và dẫn tới trang này. *@
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
+
+<h2 class="panel__title panel__title--lg">Nhật ký hệ thống <span class="muted small">(@Model.Result.TotalCount dòng)</span></h2>
+
+<form method="get" asp-action="SystemLog" class="toolbar" role="search">
+    <label class="sr-only" for="log-keyword">Tìm trong nhật ký</label>
+    <input id="log-keyword" class="toolbar__search" name="keyword" type="search" value="@Model.Keyword"
+           placeholder="Tìm theo hành động / tên tài khoản..." autocomplete="off" />
+
+    <label class="toolbar__label" for="log-from">Từ ngày</label>
+    <input id="log-from" class="toolbar__date" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    <label class="toolbar__label" for="log-to">Đến ngày</label>
+    <input id="log-to" class="toolbar__date" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" />
+
+    <button type="submit" class="btn btn--outline-muted">Lọc</button>
+    @if (hasFilter)
+    {
+        <a class="btn btn--outline-muted" asp-action="SystemLog">Xóa lọc</a>
+    }
+</form>
+
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Hành động</th></tr></thead>
+        <tbody>
+            @foreach (var log in Model.Result.Items)
+            {
+                <tr>
+                    <td class="nowrap">@DisplayText.DateTimeText(log.Timestamp)</td>
+                    <td class="nowrap">
+                        @log.AccountName
+                        <span class="badge @DisplayText.RoleBadge(log.AccountRole)">@DisplayText.RoleName(log.AccountRole)</span>
+                    </td>
+                    <td>@log.Action</td>
+                </tr>
+            }
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr><td colspan="3" class="muted center">Không có dòng nhật ký phù hợp.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<partial name="_Pager" model="Model.Pager" />

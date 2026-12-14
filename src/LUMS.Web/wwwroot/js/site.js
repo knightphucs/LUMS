@@ -114,6 +114,12 @@
     document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
         btn.addEventListener('click', function () { btn.closest('dialog').close(); });
     });
+    // Form cần xác nhận trước khi gửi (vd hủy đặt trước — FR-01-05).
+    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.getAttribute('data-confirm'))) { e.preventDefault(); }
+        });
+    });
     document.querySelectorAll('form[data-toast-on-submit]').forEach(function (form) {
         form.addEventListener('submit', function () { toast(form.getAttribute('data-toast-on-submit')); });
     });
@@ -214,9 +220,299 @@
         });
     });
 
-    document.querySelectorAll('[data-print]').forEach(function (button) {
-        button.addEventListener('click', function () { window.print(); });
+    // Phạt & Hỏng/Mất (FR-02-04): đổi loại sự cố → điền phí mặc định theo Quy định,
+    // trừ khi Thủ thư đã tự sửa số tiền (khác phí mặc định của loại đang chọn).
+    document.querySelectorAll('form[data-incident-form]').forEach(function (form) {
+        var amount = form.querySelector('[data-incident-amount]');
+        var fees = { Hong: form.getAttribute('data-damage-fee'), Mat: form.getAttribute('data-loss-fee') };
+        var current = form.querySelector('input[name="Type"]:checked');
+        var lastDefault = current ? fees[current.value] : null;
+        form.querySelectorAll('input[name="Type"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                if (amount.value === '' || amount.value === lastDefault) { amount.value = fees[radio.value]; }
+                lastDefault = fees[radio.value];
+            });
+        });
     });
+
+    // Dòng bảng có data-href: bấm vào bất kỳ chỗ nào của dòng đều chuyển trang (Dashboard → trang chi tiết).
+    // Liên kết/nút bên trong dòng vẫn tự xử lý, không bị chặn.
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('tr[data-href]');
+        if (!row || e.target.closest('a, button, input, select, textarea, label')) { return; }
+        window.location.href = row.getAttribute('data-href');
+    });
+
+    // FR-03-01: Account Management uses Phuc's REST API; do not duplicate business rules in the browser.
+    var accountRoot = document.querySelector('[data-account-management]');
+    if (accountRoot) {
+        var accountDialog = document.getElementById('account-dialog');
+        var accountForm = accountDialog && accountDialog.querySelector('[data-account-form]');
+        var accountRows = accountRoot.querySelector('[data-account-rows]');
+        var accountCount = accountRoot.querySelector('[data-account-count]');
+        var accountKeyword = accountRoot.querySelector('[data-account-keyword]');
+        var accountRole = accountRoot.querySelector('[data-account-role]');
+        var accountStatus = accountRoot.querySelector('[data-account-status]');
+        var accountItems = [];
+        var accountFiltered = [];
+        var accountPage = 1;
+        var accountPageSize = 10;
+        var currentAdminId = Number(accountRoot.getAttribute('data-current-account-id'));
+        var accountBusy = false;
+
+        accountRole.value = accountRoot.getAttribute('data-initial-role') || '';
+        accountStatus.value = accountRoot.getAttribute('data-initial-status') || '';
+
+        function accountRoleName(value) {
+            return value === 'Admin' ? 'Admin' : value === 'ThuThu' ? 'Thủ thư' : 'Độc giả';
+        }
+        function accountStatusName(value) {
+            return value === 'ChoXacNhan' ? 'Chờ xác nhận' : value === 'Khoa' ? 'Đã khóa' : 'Hoạt động';
+        }
+        function accountStatusClass(value) {
+            return value === 'ChoXacNhan' ? 'badge--warn' : value === 'Khoa' ? 'badge--danger' : 'badge--ok';
+        }
+        function accountToast(message, kind) { toast(message, kind || 'ok'); }
+        function accountErrorMessage(body) {
+            return body.detail || body.title || 'Không thể thực hiện thao tác. Vui lòng thử lại.';
+        }
+        async function accountRequest(url, options) {
+            options = options || {};
+            options.credentials = 'same-origin';
+            options.headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+            if (options.method && options.method !== 'GET') {
+                options.headers['Content-Type'] = 'application/json';
+                options.headers['X-CSRF-TOKEN'] = csrfToken();
+            }
+            var response = await fetch(url, options);
+            var body = await response.json().catch(function () { return {}; });
+            if (response.status === 401) {
+                window.location.href = '/Account/Login?returnUrl=' + encodeURIComponent(window.location.pathname);
+                throw new Error('Phiên đăng nhập đã hết hạn.');
+            }
+            if (!response.ok) {
+                var error = new Error(accountErrorMessage(body));
+                error.status = response.status;
+                error.body = body;
+                throw error;
+            }
+            return body;
+        }
+        async function loadAccounts() {
+            if (accountBusy) { return; }
+            accountBusy = true;
+            accountRows.innerHTML = '<tr><td colspan="6" class="muted center">Đang tải tài khoản...</td></tr>';
+            try {
+                var query = new URLSearchParams({ page: '1', pageSize: '100' });
+                if (accountRole.value) { query.set('role', accountRole.value); }
+                if (accountStatus.value) { query.set('status', accountStatus.value); }
+                var first = await accountRequest('/api/admin/accounts?' + query.toString());
+                accountItems = (first.items || []).slice();
+                var pages = Number(first.totalPages || 1);
+                for (var page = 2; page <= pages; page++) {
+                    query.set('page', String(page));
+                    var next = await accountRequest('/api/admin/accounts?' + query.toString());
+                    accountItems = accountItems.concat(next.items || []);
+                }
+                applyAccountSearch();
+            } catch (error) {
+                accountRows.innerHTML = '<tr><td colspan="6" class="muted center">Không tải được danh sách tài khoản.</td></tr>';
+                accountCount.textContent = error.message;
+                accountToast(error.message, 'error');
+            } finally {
+                accountBusy = false;
+            }
+        }
+        function applyAccountSearch() {
+            var keyword = accountKeyword.value.trim().toLocaleLowerCase('vi');
+            accountFiltered = accountItems.filter(function (item) {
+                return !keyword || [item.fullName, item.code, item.email].some(function (value) {
+                    return String(value || '').toLocaleLowerCase('vi').includes(keyword);
+                });
+            });
+            accountPage = 1;
+            renderAccountRows();
+        }
+        function makeCell(row, text, className) {
+            var cell = document.createElement('td');
+            cell.textContent = text == null ? '' : String(text);
+            if (className) { cell.className = className; }
+            row.appendChild(cell);
+            return cell;
+        }
+        function makeAction(label, action, id, className, confirmText) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = className || 'btn btn--outline-muted btn--sm';
+            button.textContent = label;
+            button.setAttribute('data-account-action', action);
+            button.setAttribute('data-account-id', String(id));
+            if (confirmText) { button.setAttribute('data-account-confirm', confirmText); }
+            return button;
+        }
+        function renderAccountRows() {
+            accountRows.replaceChildren();
+            var total = accountFiltered.length;
+            var pages = Math.max(1, Math.ceil(total / accountPageSize));
+            accountPage = Math.min(accountPage, pages);
+            var start = (accountPage - 1) * accountPageSize;
+            var visible = accountFiltered.slice(start, start + accountPageSize);
+            accountCount.textContent = 'Tìm thấy ' + total + ' tài khoản';
+            accountRoot.querySelector('[data-account-page]').textContent = 'Trang ' + accountPage + ' / ' + pages;
+            accountRoot.querySelector('[data-account-page-label]').textContent = total ? ('Hiển thị ' + (start + 1) + '–' + Math.min(start + visible.length, total)) : '';
+            accountRoot.querySelector('[data-account-prev]').disabled = accountPage <= 1;
+            accountRoot.querySelector('[data-account-next]').disabled = accountPage >= pages;
+            if (!visible.length) {
+                var empty = document.createElement('tr');
+                var emptyCell = document.createElement('td');
+                emptyCell.colSpan = 6; emptyCell.className = 'muted center'; emptyCell.textContent = 'Không có tài khoản phù hợp.';
+                empty.appendChild(emptyCell); accountRows.appendChild(empty); return;
+            }
+            visible.forEach(function (item) {
+                var tr = document.createElement('tr');
+                makeCell(tr, item.code, 'nowrap');
+                makeCell(tr, item.fullName);
+                makeCell(tr, item.email);
+                var roleCell = makeCell(tr, '');
+                var roleBadge = document.createElement('span'); roleBadge.className = 'badge ' + (item.role === 'Admin' ? 'badge--danger' : item.role === 'ThuThu' ? 'badge--ok' : 'badge--neutral');
+                roleBadge.textContent = accountRoleName(item.role); roleCell.appendChild(roleBadge);
+                var statusCell = makeCell(tr, '');
+                var statusBadge = document.createElement('span'); statusBadge.className = 'badge ' + accountStatusClass(item.status);
+                statusBadge.textContent = accountStatusName(item.status); statusCell.appendChild(statusBadge);
+                var actions = makeCell(tr, '', 'row-actions account-row-actions');
+                actions.appendChild(makeAction('Sửa', 'edit', item.id, 'btn btn--outline-muted btn--sm'));
+                if (item.status === 'ChoXacNhan') {
+                    actions.appendChild(makeAction('Duyệt', 'approve', item.id, 'btn btn--outline btn--sm', 'Duyệt tài khoản ' + item.fullName + '?'));
+                } else if (item.status === 'HoatDong' && item.id !== currentAdminId) {
+                    actions.appendChild(makeAction('Khóa', 'lock', item.id, 'btn btn--outline-danger btn--sm', 'Khóa tài khoản ' + item.fullName + '?'));
+                } else if (item.status === 'Khoa') {
+                    actions.appendChild(makeAction('Mở khóa', 'unlock', item.id, 'btn btn--outline btn--sm', 'Mở khóa tài khoản ' + item.fullName + '?'));
+                }
+                accountRows.appendChild(tr);
+            });
+        }
+        function clearAccountErrors() {
+            accountForm.querySelectorAll('[data-error-for]').forEach(function (el) { el.textContent = ''; });
+            accountForm.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+            var summary = accountForm.querySelector('[data-account-form-error]');
+            summary.hidden = true; summary.textContent = '';
+        }
+        function setAccountError(key, message) {
+            var target = accountForm.querySelector('[data-error-for="' + key + '"]');
+            var input = accountForm.elements.namedItem(key);
+            if (target) { target.textContent = message; }
+            if (input && input.classList) { input.classList.add('is-invalid'); }
+        }
+        function openAccountDialog(item) {
+            clearAccountErrors();
+            accountForm.reset();
+            var editing = !!item;
+            accountForm.dataset.editId = editing ? String(item.id) : '';
+            document.getElementById('account-dialog-title').textContent = editing ? 'Sửa tài khoản' : 'Tạo tài khoản mới';
+            accountForm.elements.FullName.value = editing ? item.fullName : '';
+            accountForm.elements.Email.value = editing ? item.email : '';
+            accountForm.elements.Code.value = editing ? item.code : '';
+            accountForm.elements.Role.value = editing ? item.role : 'DocGia';
+            accountForm.elements.Status.value = editing ? item.status : 'HoatDong';
+            accountForm.elements.ReaderType.value = editing && item.readerType ? item.readerType : 'SinhVien';
+            accountForm.querySelector('[data-account-password-field]').hidden = editing;
+            accountForm.elements.Password.required = !editing;
+            var statusSelect = accountForm.elements.Status;
+            var pendingOption = statusSelect.querySelector('option[value="ChoXacNhan"]');
+            if (pendingOption) { pendingOption.hidden = !(editing && item.status === 'ChoXacNhan'); }
+            toggleReaderType();
+            accountDialog.showModal();
+        }
+        function toggleReaderType() {
+            var isReader = accountForm.elements.Role.value === 'DocGia';
+            accountForm.querySelector('[data-reader-type-field]').hidden = !isReader;
+            accountForm.elements.ReaderType.disabled = !isReader;
+        }
+        accountRoot.querySelector('[data-account-create]').addEventListener('click', function () { openAccountDialog(null); });
+        accountRoot.querySelector('[data-account-reset]').addEventListener('click', function () {
+            accountKeyword.value = ''; accountRole.value = ''; accountStatus.value = ''; loadAccounts();
+        });
+        accountKeyword.addEventListener('input', applyAccountSearch);
+        accountRole.addEventListener('change', loadAccounts);
+        accountStatus.addEventListener('change', loadAccounts);
+        accountRoot.querySelector('[data-account-prev]').addEventListener('click', function () { accountPage--; renderAccountRows(); });
+        accountRoot.querySelector('[data-account-next]').addEventListener('click', function () { accountPage++; renderAccountRows(); });
+        accountForm.elements.Role.addEventListener('change', toggleReaderType);
+        accountForm.addEventListener('submit', async function (event) {
+            event.preventDefault(); clearAccountErrors();
+            var values = {
+                fullName: accountForm.elements.FullName.value.trim(),
+                email: accountForm.elements.Email.value.trim(),
+                code: accountForm.elements.Code.value.trim(),
+                role: accountForm.elements.Role.value,
+                status: accountForm.elements.Status.value,
+                readerType: accountForm.elements.Role.value === 'DocGia' ? accountForm.elements.ReaderType.value : null
+            };
+            var editing = !!accountForm.dataset.editId;
+            if (!editing) { values.password = accountForm.elements.Password.value; }
+            var save = accountForm.querySelector('[data-account-save]');
+            save.disabled = true; save.classList.add('is-loading');
+            try {
+                var url = '/api/admin/accounts' + (editing ? '/' + encodeURIComponent(accountForm.dataset.editId) : '');
+                await accountRequest(url, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(values) });
+                accountDialog.close(); accountToast(editing ? 'Đã cập nhật tài khoản.' : 'Đã tạo tài khoản.');
+                await loadAccounts();
+            } catch (error) {
+                var errors = error.body && error.body.errors;
+                if (errors) {
+                    Object.keys(errors).forEach(function (key) {
+                        var message = Array.isArray(errors[key]) ? errors[key][0] : errors[key];
+                        setAccountError(key.charAt(0).toUpperCase() + key.slice(1), message);
+                    });
+                    var summary = accountForm.querySelector('[data-account-form-error]');
+                    summary.textContent = 'Vui lòng kiểm tra lại các trường được đánh dấu.'; summary.hidden = false;
+                } else {
+                    var formError = accountForm.querySelector('[data-account-form-error]');
+                    formError.textContent = error.message; formError.hidden = false;
+                }
+            } finally {
+                save.disabled = false; save.classList.remove('is-loading');
+            }
+        });
+        accountRows.addEventListener('click', async function (event) {
+            var button = event.target.closest('[data-account-action]');
+            if (!button) { return; }
+            var id = Number(button.getAttribute('data-account-id'));
+            var action = button.getAttribute('data-account-action');
+            if (action === 'edit') {
+                button.disabled = true;
+                try { openAccountDialog(await accountRequest('/api/admin/accounts/' + id)); }
+                catch (error) { accountToast(error.message, 'error'); }
+                finally { button.disabled = false; }
+                return;
+            }
+            var confirmation = button.getAttribute('data-account-confirm');
+            if (confirmation && !window.confirm(confirmation)) { return; }
+            button.disabled = true;
+            try {
+                await accountRequest('/api/admin/accounts/' + id + '/' + action, { method: 'POST' });
+                accountToast(action === 'approve' ? 'Đã duyệt tài khoản.' : action === 'lock' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.');
+                await loadAccounts();
+            } catch (error) {
+                accountToast(error.message, 'error');
+                button.disabled = false;
+            }
+        });
+        if (accountDialog) {
+            accountDialog.querySelectorAll('[data-close-dialog]').forEach(function (button) {
+                button.addEventListener('click', function () { accountDialog.close(); });
+            });
+        }
+        loadAccounts().then(async function () {
+            var editId = accountRoot.getAttribute('data-edit-id');
+            if (editId) {
+                try { openAccountDialog(await accountRequest('/api/admin/accounts/' + editId)); }
+                catch (error) { accountToast(error.message, 'error'); }
+            } else if (accountRoot.getAttribute('data-create') === 'true') {
+                openAccountDialog(null);
+            }
+        });
+    }
 
     // Server trả lại trang kèm lỗi / gợi ý gộp → tự mở lại hộp thoại tương ứng.
     document.querySelectorAll('dialog[data-open-on-load="true"]').forEach(function (dialog) {

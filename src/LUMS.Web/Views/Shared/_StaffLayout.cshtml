@@ -13,9 +13,13 @@
                 @if (User.IsInRole(AppRoles.Admin))
                 {
                     <a class="@ViewContext.ActiveClass("Admin", "Dashboard")" asp-controller="Admin" asp-action="Dashboard">Bảng điều khiển</a>
+                    <a class="@ViewContext.ActiveClass("Admin", "Accounts")" asp-controller="Admin" asp-action="Accounts">Tài khoản</a>
+                    <a class="@ViewContext.ActiveClass("Admin", "SystemLog")" asp-controller="Admin" asp-action="SystemLog">Nhật ký</a>
                 }
                 <a class="@ViewContext.ActiveClass("Staff", "Books")" asp-controller="Staff" asp-action="Books">Kho sách</a>
                 <a class="@(ViewContext.ActiveClass("Staff", "Circulation") + ViewContext.ActiveClass("Staff", "CheckOut"))" asp-controller="Staff" asp-action="Circulation">Mượn/Trả</a>
+                <a class="@ViewContext.ActiveClass("Staff", "Loans")" asp-controller="Staff" asp-action="Loans">Khoản mượn</a>
+                <a class="@ViewContext.ActiveClass("Staff", "Fines")" asp-controller="Staff" asp-action="Fines">Phạt &amp; Hỏng/Mất</a>
                 <a asp-controller="Books" asp-action="Index">Tra cứu OPAC</a>
             </nav>
             <div class="topbar__actions">

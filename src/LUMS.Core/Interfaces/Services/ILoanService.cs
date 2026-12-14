@@ -7,6 +7,18 @@ public interface ILoanService
     Task<IReadOnlyList<LoanDto>> GetActiveLoansAsync(int readerId, CancellationToken ct = default);
     Task<decimal> GetUnpaidFinesAsync(int readerId, CancellationToken ct = default);
 
+    /// <summary>
+    /// FR-01-03: lịch sử mượn của Độc giả (cả sách đã trả), mới nhất trước, có phân trang.
+    /// </summary>
+    Task<PagedResult<LoanHistoryItemDto>> GetHistoryAsync(
+        int readerId, int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>
+    /// Danh sách khoản mượn cho Thủ thư/Admin: lọc theo trạng thái, từ khóa, tháng mượn (đích điều hướng của các thẻ,
+    /// biểu đồ ở Dashboard). Bộ lọc không hợp lệ → <c>DomainException</c>.
+    /// </summary>
+    Task<PagedResult<LoanListItemDto>> SearchLoansAsync(LoanListCriteria criteria, CancellationToken ct = default);
+
     Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default);
 
     /// <summary>

@@ -26,12 +26,15 @@ public static class DependencyInjection
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<ILoanRepository, LoanRepository>();
         services.AddScoped<IReservationRepository, ReservationRepository>();
+        services.AddScoped<IFavoriteRepository, FavoriteRepository>();
         services.AddScoped<IPolicyRepository, PolicyRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IFineRepository, FineRepository>();
         services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPasswordResetTokenProtector, DataProtectionResetTokenProtector>();
+        services.AddSingleton<IBookInventoryExporter, BookInventoryExcelExporter>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 
         // RootPath do tầng Web cấu hình (wwwroot/uploads) qua services.Configure<FileStorageOptions>.

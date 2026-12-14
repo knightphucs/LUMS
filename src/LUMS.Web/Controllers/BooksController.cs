@@ -2,6 +2,7 @@ using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Models;
+using LUMS.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LUMS.Web.Controllers;
@@ -11,10 +12,14 @@ public class BooksController : Controller
     private const int PageSize = 8;
 
     private readonly IBookService _books;
+    private readonly IReservationService _reservations;
+    private readonly IFavoriteService _favorites;
 
-    public BooksController(IBookService books)
+    public BooksController(IBookService books, IReservationService reservations, IFavoriteService favorites)
     {
         _books = books;
+        _reservations = reservations;
+        _favorites = favorites;
     }
 
     // GET /Books?keyword=&category=&author=&status=&pageNumber=
@@ -58,7 +63,25 @@ public class BooksController : Controller
     {
         try
         {
-            return View(await _books.GetDetailAsync(id, ct));
+            var book = await _books.GetDetailAsync(id, ct);
+
+            // FR-01-05: Độc giả đã đặt trước đầu sách này thì hiện trạng thái thay cho nút "Đặt trước".
+            ReservationDto? mine = null;
+            string? blocked = null;
+            var isFavorite = false;
+            if (User.IsInRole(AppRoles.Reader))
+            {
+                var readerId = User.GetAccountId();
+                isFavorite = await _favorites.IsFavoriteAsync(readerId, id, ct);
+                var reservations = await _reservations.GetMyReservationsAsync(readerId, ct);
+                mine = reservations.FirstOrDefault(r => r.BookTitleId == id);
+                if (mine is null)
+                {
+                    blocked = await _reservations.GetReserveBlockedReasonAsync(readerId, id, ct);
+                }
+            }
+
+            return View(new BookDetailsViewModel { Book = book, MyReservation = mine, ReserveBlockedReason = blocked, IsFavorite = isFavorite });
         }
         catch (NotFoundException ex)
         {

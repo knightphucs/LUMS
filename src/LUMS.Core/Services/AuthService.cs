@@ -137,7 +137,7 @@ public class AuthService : IAuthService
 
     private async Task SaveAsync(Account account, CancellationToken ct)
     {
-        _accounts.Update(account);
+        _accounts.UpdateLoginState(account);
         await _uow.SaveChangesAsync(ct);
     }
 

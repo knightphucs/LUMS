@@ -12,7 +12,7 @@ Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC �
 | Hạng mục (yêu cầu của cô) | Nằm ở đâu |
 |---|---|
 | **Layout** theo wireframe Figma | `src/LUMS.Web/Views/Shared/` — 4 layout: `_PublicLayout`, `_ReaderLayout` (lồng trong Public), `_StaffLayout`, `_AuthLayout`; CSS tại `wwwroot/css/site.css` (token màu/Inter/lưới 8pt lấy từ Figma và chuyên đề UI/UX) |
-| **Màn hình** | Landing `/` · OPAC `/Books` · Chi tiết sách `/Books/Details/{id}` · Đăng nhập `/Account/Login` · 403 · Sách đang mượn `/Reader/MyLoans` · Dashboard Admin `/Admin/Dashboard` · Quản lý kho sách `/Staff/Books` · thanh tab di động (≤ 768px) |
+| **Màn hình** | Landing `/` · OPAC `/Books` · Chi tiết sách `/Books/Details/{id}` · Đăng nhập `/Account/Login` · 403 · Sách đang mượn `/Reader/MyLoans` · Lịch sử mượn `/Reader/History` · Đặt trước `/Reader/Reservations` · Dashboard Admin `/Admin/Dashboard` · Quản lý tài khoản `/Admin/Accounts` · Nhật ký hệ thống `/Admin/SystemLog` · Quản lý kho sách `/Staff/Books` · Mượn/Trả tại quầy `/Staff/Circulation` · Danh sách khoản mượn `/Staff/Loans` · Phiếu phạt `/Staff/Fines` · thanh tab di động (≤ 768px) |
 | **Controller trang web** | `src/LUMS.Web/Controllers/` — `Home`, `Books`, `Account`, `Reader`, `Staff`, `Admin`; ViewModel ở `Models/`, View ở `Views/<Controller>/<Action>.cshtml` |
 | **API (REST)** | `src/LUMS.Web/Controllers/Api/` — tài liệu Swagger tại `/swagger` (chỉ bật ở môi trường Development, không có link trên giao diện) |
 | **CSDL SQL Server** | `src/LUMS.Infrastructure/Data/` — ánh xạ đúng tên bảng/cột trong ERD (Chuyên đề 2), dữ liệu mẫu ở `DbSeeder.cs` |
@@ -292,9 +292,18 @@ Luồng một request: URL `/{controller}/{action}/{id?}` (VD `/Books/Details/3`
 | `/` | `Home.Index` | Công khai |
 | `/Books`, `/Books/Details/{id}` | `Books.Index`, `Books.Details` | Công khai |
 | `/Account/Login`, `/Account/Logout`, `/Account/Forbidden` | `Account.*` | Công khai |
-| `/Reader/MyLoans` | `Reader.MyLoans` | Độc giả |
+| `/Reader/MyLoans`, `/Reader/History`, `/Reader/Reservations` | `Reader.MyLoans`, `Reader.History`, `Reader.Reservations` | Độc giả |
 | `/Staff/Books` | `Staff.Books` | Thủ thư, Admin |
+| `/Staff/Circulation`, `POST /Staff/Circulation/CheckIn` | `Staff.Circulation`, `Staff.CheckIn` | Thủ thư, Admin |
+| `/Staff/Loans`, `POST /Staff/ExpireHolds` | `Staff.Loans`, `Staff.ExpireHolds` | Thủ thư, Admin |
+| `/Staff/Fines` | `Staff.Fines` | Thủ thư, Admin |
+| `/Reader/Favorites`, `POST /Reader/AddFavorite`, `POST /Reader/RemoveFavorite` | `Reader.Favorites`, `AddFavorite`, `RemoveFavorite` | Độc giả |
+| `/Profile` | `Profile.Index` | Mọi vai trò đã đăng nhập |
 | `/Admin/Dashboard`, `POST /Admin/SavePolicy` | `Admin.Dashboard`, `Admin.SavePolicy` | Admin |
+| `/Admin/Accounts` (tạo, sửa, khóa, mở khóa, duyệt) | `Admin.Accounts`, `CreateAccount`, `UpdateAccount`, `LockAccount`, `UnlockAccount`, `ApproveAccount` | Admin |
+| `/Admin/SystemLog` | `Admin.SystemLog` | Admin |
+| `/Staff/ExportBooks` *(nhánh `feature/FR-02-05-excel-phuc`, chờ merge)* | `Staff.ExportBooks` | Thủ thư, Admin |
+| `/Account/ForgotPassword`, `/Account/ResetPassword` *(nhánh `feature/FR-00-03-forgot-password-phuc`, chờ merge)* | `PasswordReset.*` | Công khai |
 
 ### 3.2 Bốn pattern
 
@@ -325,9 +334,18 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 | UC-01-01 / 02 | Tra cứu / chi tiết sách | `BookService`, `/Books`, `/api/books` |
 | UC-01-03 | Xem sách đang mượn | `LoanService.GetActiveLoansAsync`, `/Reader/MyLoans` |
 | UC-01-04 | Gia hạn trực tuyến | `Loan.Renew`, `LoanService.RenewAsync`, `POST /api/loans/{id}/renew` |
-| UC-01-05 | Đặt trước | **Mới hiển thị** danh sách đặt trước (`ReservationService`) |
+| UC-01-05 | Đặt trước, giữ chỗ, hết hạn giữ chỗ | `ReservationService`, `ReservationHoldExpiryWorker` (tự giải phóng), `/Reader/Reservations` |
+| FR-01-03 | Lịch sử mượn của Độc giả | `LoanService.GetHistoryAsync`, `/Reader/History` |
+| UC-02-01 / 02 | Mượn/trả tại quầy | `/Staff/Circulation`, `StaffCirculationApiController` |
+| FR-02-01 | Danh sách khoản mượn cho Thủ thư (lọc, phân trang) | `LoanService.SearchLoansAsync`, `/Staff/Loans` |
+| UC-02-03 / 04 | Phiếu phạt, thanh toán | `FineService`, `/Staff/Fines` |
+| UC-02-05 | Biên lai PDF (đã merge) / xuất Excel kiểm kê *(nhánh riêng, chờ merge)* | QuestPDF; `InventoryExportService`, `BookInventoryExcelExporter` (ClosedXML) |
+| UC-00-03 | Quên mật khẩu *(nhánh riêng, chờ merge)* | `PasswordResetService`, `DataProtectionResetTokenProtector`, token 30 phút dùng một lần |
+| (ngoài SRS) | Sách yêu thích: nút ở trang chi tiết sách + `/Reader/Favorites`; API `/api/favorites`; bảng `YEU_THICH` (migration `AddFavorites`) | `FavoriteService`, `FavoriteRepository` |
+| UC-03-01 | Quản lý tài khoản | `AccountService`, `/Admin/Accounts` |
 | UC-03-02 | Cấu hình quy định | `PolicyService`, form ở Dashboard (mỗi lần lưu thêm một dòng mới → giữ lịch sử) |
-| UC-03-03 / 04 | Thống kê + nhật ký | `DashboardService` |
+| UC-03-03 | Thống kê Dashboard (thẻ, biểu đồ, bảng đều dẫn tới trang chi tiết) | `DashboardService`, `Views/Admin/Dashboard.cshtml` |
+| UC-03-04 | Nhật ký hệ thống (lọc theo từ khóa/loại/ngày) | `SystemLogService`, `/Admin/SystemLog` |
 | NFR-04 | Toàn vẹn dữ liệu | `IUnitOfWork` |
 
 ---
@@ -338,12 +356,13 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - **`NVARCHAR` thay vì `VARCHAR`:** ERD ghi `VARCHAR`, nhưng tiếng Việt có dấu cần `NVARCHAR` trong SQL Server. Nên cập nhật lại Chuyên đề 2.
 - **Cookie authentication**, chưa dùng JWT: phù hợp web MVC render phía server; JWT là bước nâng cấp nếu cần cho ứng dụng di động.
 - Menu nhân viên (Dashboard / Kho sách / OPAC) là phần thêm ngoài wireframe.
-- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout` và `AddAccountAvatar`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
+- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout`, `AddAccountAvatar`, `AddIncidentFeesAndFinePaidAt` và `AddFavorites`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
 
-**Chưa làm (ngoài phạm vi "dựng layout + 1 luồng chạy thật")**
-- Đăng ký (UC-00-02), quên mật khẩu (UC-00-03).
-- Đặt trước sách, yêu thích, lịch sử mượn, thông tin cá nhân.
-- Xuất Excel (UC-02-05), tạo tài khoản (UC-03-01), mượn/trả tại quầy (UC-02-01/02).
-- Ảnh bìa sách thật (đang dùng ô giữ chỗ như wireframe).
+**Chưa làm hoặc chưa merge** (chi tiết và kết quả kiểm thử: `docs/SRS-coverage.md`)
+- **Đăng ký (UC-00-02):** nhánh của Hảo (`feature/FR-00-02-register-hao`) đang xung đột với `main` ở `IAccountRepository` và `AccountRepository`; Hảo tự xử lý. Hệ quả: luồng *Duyệt* tài khoản chỉ có test đơn vị, chưa thử được trên giao diện.
+- **Quên mật khẩu (UC-00-03)** và **xuất Excel (UC-02-05)** đã làm trên hai nhánh riêng, chờ merge. Chưa có email thật nên liên kết đặt lại mật khẩu chỉ hiện trên màn hình khi `PasswordReset:ShowDemoLink = true` (chỉ bật ở Development).
+- **FR-02-04:** SRS yêu cầu Admin xác nhận khi chưa có mức phạt mặc định; code luôn có giá trị mặc định nên không hỏi.
+- **NFR-01** (OPAC ≤ 2 giây với ≥ 500 đầu sách) chưa đo lại; **NFR-04** chưa bật `EnableRetryOnFailure`.
+- Ảnh bìa sách thật cho dữ liệu mẫu (đang dùng ô giữ chỗ như wireframe).
 
-**Bước tiếp theo hợp lý:** hiện thực mượn/trả tại quầy (UC-02-01 / UC-02-02) — Thủ thư quét thẻ Độc giả + mã bản sao để ghi nhận mượn, trả và tự tính phạt trễ hạn; áp dụng luôn *Số sách mượn cùng lúc* và *Số ngày mượn tối đa* trong cấu hình quy định. Đây là luồng ghi dữ liệu còn thiếu và đi qua đủ 4 pattern (Service → Repository → Unit of Work).
+**Bước tiếp theo hợp lý:** merge hai nhánh còn chờ và nhánh đăng ký của Hảo, rồi đo NFR-01 và thử luồng Duyệt tài khoản trên giao diện.

@@ -26,4 +26,15 @@ public interface ILoanRepository : IRepository<Loan>
     Task<int> CountOverdueAsync(DateOnly today, CancellationToken ct = default);
 
     Task<IReadOnlyList<MonthlyLoanCount>> CountBorrowedPerMonthAsync(DateTime from, CancellationToken ct = default);
+
+    /// <summary>
+    /// Danh sách khoản mượn cho Thủ thư/Admin (không tracking, kèm Copy → BookTitle và Reader), mới nhất trước.
+    /// Trạng thái "quá hạn" tính theo <paramref name="today"/> (khớp CountOverdueAsync). Trang vượt quá thì lấy trang cuối.
+    /// </summary>
+    Task<PagedResult<Loan>> SearchAsync(
+        LoanListStatus status, string? keyword, int? year, int? month, DateOnly today,
+        int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>Mọi khoản mượn của một Độc giả (kể cả đã trả), mới nhất trước, kèm Copy → BookTitle; không tracking.</summary>
+    Task<PagedResult<Loan>> GetByReaderAsync(int readerId, int page, int pageSize, CancellationToken ct = default);
 }

@@ -19,7 +19,15 @@ public record LoanDto(
 
 public record RenewLoanResult(int LoanId, DateOnly NewDueDate, int RenewalCount);
 
-public record ReservationDto(int Id, string BookTitle, ReservationStatus Status, int QueuePosition, DateOnly? HoldUntil);
+/// <summary>Một lượt đặt trước của Độc giả (UC-01-05). QueuePosition là hạng trong hàng chờ khi "Đang chờ".</summary>
+public record ReservationDto(
+    int Id,
+    int BookTitleId,
+    string BookTitle,
+    ReservationStatus Status,
+    int QueuePosition,
+    DateTime ReservedAt,
+    DateOnly? HoldUntil);
 
 /// <summary>
 /// Thông tin Độc giả hiện ở quầy Mượn/Trả (FR-02-01) sau khi quét mã thẻ.
