@@ -380,7 +380,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .info-list dt { color: var(--c-muted); }
 .info-list dd { margin: 0; }
 
-.table-wrap { overflow-x: auto; border-radius: var(--radius); }
+/* position: relative để các phần tử sr-only (absolute) trong bảng bị khung cuộn cắt, không làm cả trang cuộn ngang. */
+.table-wrap { overflow-x: auto; border-radius: var(--radius); position: relative; }
 .table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .table th {
     text-align: left; font-weight: 500; color: var(--c-text);
@@ -692,7 +693,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 }
 .circ__stats span + span::before { content: "|"; margin: 0 12px; color: var(--c-border-strong); }
 @media (max-width: 1024px) {
-    .circ { grid-template-columns: 1fr; gap: var(--s3); }
+    /* minmax(0, 1fr): cột không phình theo nội dung (ô quét + nút) làm trang tràn ngang trên điện thoại. */
+    .circ { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
     .circ__reader { min-height: 0; }
 }
 @media (max-width: 768px) {
