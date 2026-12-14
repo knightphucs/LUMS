@@ -32,4 +32,10 @@ public interface IReservationRepository : IRepository<Reservation>
 
     /// <summary>Lượt đặt trước theo Id kèm đầu sách, CÓ tracking (để hủy — FR-01-05). Null nếu không có.</summary>
     Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lượt "Sẵn sàng nhận sách" đã quá hạn giữ chỗ (HoldUntil &lt; <paramref name="today"/>), kèm đầu sách, CÓ tracking
+    /// để chuyển "Đã hủy" và nhả bản sao đang giữ (FR-01-05).
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default);
 }
