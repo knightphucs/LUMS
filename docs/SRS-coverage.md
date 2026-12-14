@@ -1,7 +1,7 @@
 # Đối chiếu SRS ↔ code ↔ test (LUMS – Nhóm 14)
 
 Nguồn SRS: `SRS_Nhom14_ULMS.pdf` (mục 3 và 4). Trạng thái code: nhánh `feature/dashboard-navigation-phuc` (dựa trên `origin/main` sau PR #31), ngày 14/12/2026.
-Tổng test tự động: **268 đạt / 0 lỗi** (`dotnet test`).
+Test tự động: **268 đạt / 0 lỗi** trên nhánh này; nhánh `feature/FR-02-05-excel-phuc` có 264 (+14 test Excel, nền `main`) và `feature/FR-00-03-forgot-password-phuc` có 277 (+13 test quên mật khẩu). Hai nhánh sau độc lập với nhau, chưa merge.
 
 > Lưu ý số lượng: SRS mục 3 có **21 FR** (MOD-00: 7, MOD-01: 5, MOD-02: 5, MOD-03: 4), không phải 23. Bảng dưới liệt kê đủ 21 FR + 6 NFR.
 
@@ -13,7 +13,7 @@ Cách đọc kết luận: **Đủ** = code và test phủ ràng buộc SRS · *
 |---|---|---|---|---|
 | FR-00-01 Đăng nhập | Sai quá 5 lần → khóa 15 phút; chuyển hướng theo vai trò | `AuthService.cs:41-72` (`LockoutEnd`), `AuthPolicy.cs:7-10`, `AccountController.cs:37` | `AuthServiceTests`: `Login_FiveWrongAttempts_LocksAccountFor15Minutes`, `Login_DuringLockout_…`, `Login_After15Minutes_…` | **Đủ** |
 | FR-00-02 Đăng ký | Tạo tài khoản "Chờ xác nhận"; trùng MSSV/Email báo lỗi | Chưa có trên `main`. `Login.cshtml:55` chỉ là `data-toast`. Phần duyệt đã có: `AccountService.ApproveAsync` (`:112`). Có nhánh `origin/feature/FR-00-02-register-hao` chưa merge | — (chỉ có test duyệt: `AccountServiceTests.ApproveLockAndUnlock_…`) | **Thiếu** (giao cho Hảo) |
-| FR-00-03 Quên mật khẩu | Gửi liên kết/mã; email/MSSV không tồn tại thì không lộ thông tin | Chưa có. `Login.cshtml:42` là `data-toast` | — | **Thiếu** |
+| FR-00-03 Quên mật khẩu | Gửi liên kết/mã; email/MSSV không tồn tại thì không lộ thông tin | **Nhánh `feature/FR-00-03-forgot-password-phuc`** (chưa merge): `PasswordResetService`, `DataProtectionResetTokenProtector`, `PasswordResetController` (`/Account/ForgotPassword`, `/Account/ResetPassword`), API `/api/auth/forgot-password`, `/reset-password`. Token hết hạn 30 phút, dùng một lần, không đổi schema | `PasswordResetServiceTests`, `DataProtectionResetTokenProtectorTests` (13 test: token hết hạn, sai, dùng lại, token giả cùng độ dài) | **Đủ trên nhánh riêng** (demo hiện liên kết trên màn hình vì chưa có email) |
 | FR-00-04 Đổi mật khẩu | Sai mật khẩu hiện tại / hai lần nhập không khớp bị từ chối; lưu dạng băm | `ProfileService.cs:96`, `ProfileApiController` | `ProfileServiceTests` (17 test) | **Đủ** |
 | FR-00-05 Hồ sơ cá nhân | Không tự đổi MSSV/Vai trò | `ProfileService.cs:49` (`UpdateProfileAsync` chỉ nhận họ tên, email, SĐT) | `ProfileServiceTests` | **Đủ** |
 | FR-00-06 Đăng xuất | Hủy phiên; Back không xem lại trang | `AccountController.cs:84`, `Program.cs:129-138` (`Cache-Control: no-store` cho phản hồi đã đăng nhập) | Không có test tự động | **Đủ** (chỉ kiểm tay, xem mục 3) |
@@ -27,19 +27,19 @@ Cách đọc kết luận: **Đủ** = code và test phủ ràng buộc SRS · *
 | FR-02-02 Trả sách | Có người đặt trước → "Đang giữ chỗ" | `LoanService.cs:256-290` (`DangGiuCho`), `:537` | `CheckInAsync_WhenReservationPending_HoldsCopyForFirstReader`, `ProcessCirculationAsync_ReturningTwoCopies…` | **Đủ** |
 | FR-02-03 Đầu sách & bản sao | ISBN đã tồn tại → gợi ý gộp | `BookService.cs:78,161-198` (ném lỗi kèm id đầu sách đã có) | `CreateBook_DuplicateIsbn_ThrowsWithExistingIdAndDoesNotSave`, `CreateBook_InvalidIsbn_…` | **Đủ** |
 | FR-02-04 Phạt & mất/hỏng | Chưa có mức mặc định → Thủ thư nhập tay **và cần Admin xác nhận** | `FineService.RecordIncidentAsync` (`:52-100`), `ToPreview` (`:208-222`); `PolicyConfiguration.cs:13-29` luôn có mức mặc định (Hỏng/Mất) | `FineServiceTests` (16 test), `GetIncidentPreviewAsync_NoPolicy_UsesDefaultFees` | **Lệch SRS**: luôn có mức mặc định, Thủ thư chỉnh được số tiền (giới hạn `0 < tiền ≤ 10.000.000`), **không có bước Admin xác nhận**. Cần Phúc quyết định (xem mục 4) |
-| FR-02-05 Xuất dữ liệu | Excel kiểm kê + PDF biên lai; không có dữ liệu → "không có gì để xuất" | PDF: `FineService.GetPaidFineAsync` (`:144-150`) + PR #31. **Excel: chưa có** — `Views/Staff/Books.cshtml:24` vẫn là `data-toast` | Có test PDF; chưa có test Excel | **Một phần** (PDF đủ, Excel thiếu) |
+| FR-02-05 Xuất dữ liệu | Excel kiểm kê + PDF biên lai; không có dữ liệu → "không có gì để xuất" | PDF: `FineService.GetPaidFineAsync` (`:144-150`) + PR #31. **Excel (nhánh `feature/FR-02-05-excel-phuc`, chưa merge):** `InventoryExportService`, `BookInventoryExcelExporter` (ClosedXML, đúng Chuyên đề 5), `SpreadsheetText.Neutralize`, `StaffController.ExportBooks`, API `GET /api/staff/books/export` | Test PDF; `InventoryExportServiceTests`, `BookInventoryExcelExporterTests` (14 test, gồm 4 payload formula injection) | **Đủ** (PDF đã merge; Excel trên nhánh riêng) |
 | FR-03-01 Quản lý tài khoản | Không tự khóa Admin đang đăng nhập; ghi SystemLog mọi thay đổi | `AccountService.cs:31-150` (`EnsureSelfAccess`, `LogAndSaveAsync`); **mới:** `AdminController` + `Views/Admin/Accounts.cshtml`, `_AccountDialog.cshtml`; API: `AdminAccountsApiController` | `AccountServiceTests` (9 test: `AccountManagement_BlocksSelfLockAndOwnAdminDemotionOnAllPaths`, `…LogsActualChanges`) | **Đủ** (trang MVC mới của phiên này; xem mục 4 về trùng lặp với Hảo) |
 | FR-03-02 Cấu hình quy định | Giá trị âm/rỗng bị từ chối; áp dụng ngay | `PolicyService.cs:32-86` (kiểm từng trường, ≤0 bị từ chối) | `PolicyServiceTests` (8 test), `RenewAsync_UsesUpdatedPolicyImmediately` | **Đủ** |
-| FR-03-03 Dashboard | Không có dữ liệu → biểu đồ trống **có ghi chú** | `DashboardService.cs:36-70` (luôn trả 8 tháng, tháng không có dữ liệu = 0); `Views/Admin/_MonthlyChart.cshtml` (không có nhánh ghi chú); **mới:** thẻ/cột/hàng đều là liên kết | Chưa có test cho `DashboardService` | **Một phần**: số liệu và điều hướng đủ; **thiếu ghi chú** khi cả 8 tháng đều 0 |
+| FR-03-03 Dashboard | Không có dữ liệu → biểu đồ trống **có ghi chú** | `DashboardService.cs:36-70` (luôn trả 8 tháng, tháng không có dữ liệu = 0); `Views/Admin/_MonthlyChart.cshtml` (ghi chú "Chưa có lượt mượn nào trong N tháng gần nhất" khi mọi cột = 0); thẻ/cột/hàng đều là liên kết | Chưa có test cho `DashboardService`; ghi chú chưa thử với DB rỗng (DB demo có dữ liệu) | **Đủ** (nhánh ghi chú chưa kiểm với dữ liệu rỗng) |
 | FR-03-04 Nhật ký hệ thống | Lọc theo thời gian **và tài khoản thực hiện** | **Mới:** `SystemLogService`, `SystemLogRepository.SearchAsync`, `Views/Admin/SystemLog.cshtml` (lọc từ ngày/đến ngày + từ khóa khớp hành động **hoặc tên tài khoản**) | `SystemLogServiceTests` (5 test); chạy thật: lọc "Nguyễn Văn A" trả đúng dòng của tài khoản đó | **Đủ** (lọc tài khoản qua ô từ khóa, chưa có ô chọn tài khoản riêng) |
 
 ## 2. Yêu cầu phi chức năng
 
 | NFR | Yêu cầu | Hiện trạng | Kết luận |
 |---|---|---|---|
-| NFR-01 | OPAC ≤ 2 giây với ≥ 500 đầu sách | Có chỉ mục `Title`, `Isbn` (`BookTitleConfiguration.cs:23-24`), nhưng tìm bằng `Contains` (LIKE `%…%`) không dùng được chỉ mục. **Chưa đo** với 500 đầu sách | **Chưa kiểm chứng** |
+| NFR-01 | OPAC ≤ 2 giây với ≥ 500 đầu sách | DB demo có 512 đầu sách. Có chỉ mục `Title`, `Isbn` (`BookTitleConfiguration.cs:23-24`), nhưng tìm bằng `Contains` (LIKE `%…%`) không dùng được chỉ mục. Trello ghi Hảo đã đo ≤ 2 giây (thẻ FR-01-01); **chưa đo lại trong lần này** | **Chưa kiểm chứng lại** |
 | NFR-02 | Băm mật khẩu, RBAC, chống SQLi/XSS | Mật khẩu băm (`AuthService.cs:46`, `ProfileService`), RBAC bằng `[Authorize]`, EF Core tham số hóa, Razor mã hóa HTML, CSRF bật toàn cục (đã kiểm: POST thiếu token trả 400) | **Đủ** |
-| NFR-03 | Responsive 375–1440 px | `site.css` có 10 khối `@media` (breakpoint 600/768/1024). Các bảng mới (Loans, History, Accounts, SystemLog) **chưa kiểm ở 375 px** | **Chưa kiểm chứng** |
+| NFR-03 | Responsive 375–1440 px | Đã đo ở 375 px bằng Chrome (mobile emulation). Phát hiện và sửa 2 lỗi **có sẵn** làm trang tràn ngang: (1) thanh phân trang `nowrap` ở `/Staff/Books` (52 trang → 1211 px) → `flex-wrap: wrap`; (2) lưới layout Độc giả dùng `1fr` nên thanh điều hướng 535 px kéo cả trang rộng ra (ảnh hưởng mọi trang Độc giả, kể cả History) → `minmax(0, 1fr)`. Sau sửa: Dashboard, Accounts (+ dialog tạo/sửa), SystemLog, Staff/Loans, Staff/Books, Reader/History, MyLoans, Reservations, ForgotPassword đều `scrollWidth = 375` | **Đạt** ở 375 px (chưa kiểm Safari/Edge) |
 | NFR-04 | Giao dịch mượn/trả không mất dữ liệu khi lỗi tạm thời | `LoanService.cs:471-515`: một lần `SaveChangesAsync` cho cả giao dịch (nguyên tử, kèm SystemLog); `AccountService` dùng `ExecuteSerializableAsync`. **Không có** retry khi lỗi tạm thời (`EnableRetryOnFailure` chưa bật) | **Một phần**: không mất/ghi dở dữ liệu nhờ nguyên tử, chưa tự thử lại |
 | NFR-05 | Kiến trúc module hóa | Web → Core ← Infrastructure; `DependencyInjection.cs` mỗi lớp | **Đủ** |
 | NFR-06 | Convention, tách MVC / OPAC–Quản trị | Theo `CLAUDE.md`: một type một file, interface tách riêng | **Đủ** |
@@ -58,14 +58,21 @@ Cách đọc kết luận: **Đủ** = code và test phủ ràng buộc SRS · *
 | `/Admin/Accounts`: lỗi từng ô khi tạo rỗng, dialog tự mở lại | Đạt |
 | Khóa / mở khóa tài khoản | Đạt (nhật ký ghi "Khóa/Mở khóa tài khoản #n"); nút khóa không xuất hiện cho chính Admin |
 | Thủ thư/Độc giả vào URL Admin → 403 + SystemLog | Đạt ("Truy cập trái phép: /Admin/Accounts", … kèm tên người dùng) |
-| **Chưa kiểm** | Tạo/sửa/duyệt tài khoản hợp lệ; 375 px; phân trang; click chuột thật trên Dashboard; hiệu năng NFR-01 |
+| Bước D (trình duyệt thật): bấm cột biểu đồ tháng 5 | Đạt (tới `/Staff/Loans?year=2026&month=5`, 9 khoản = số trên cột) |
+| Bước D: phân trang giữ bộ lọc | Đạt (liên kết trang giữ `status`, `year`, `month`; form lọc giữ `year`/`month` ở ô ẩn) |
+| Bước D: tạo tài khoản hợp lệ, sửa (đổi sang Giảng viên), khóa, mở khóa | Đạt; nhật ký ghi "Khóa/Mở khóa tài khoản #1002"; tài khoản khóa đăng nhập báo "Tài khoản đã bị khóa", mở khóa thì đăng nhập được |
+| Bước D: nút "Giải phóng giữ chỗ quá hạn" | Đạt (báo "Không có lượt giữ chỗ nào quá hạn" vì worker đã xử lý dữ liệu cũ ở lần chạy đầu) |
+| Bước D: `/Reader/History` với Độc giả 22300123 | Đạt (38 lượt, có cả "Đã trả" và "Quá hạn N ngày"); Độc giả mới 0 lượt hiển thị "0 lượt" |
+| Bước D: 375 px | Đạt sau khi sửa 2 lỗi có sẵn (xem NFR-03) |
+| **Chưa kiểm** | Luồng **Duyệt** tài khoản từ giao diện (form tạo chỉ có Hoạt động/Đã khóa; cần tài khoản "Chờ xác nhận" từ nhánh đăng ký của Hảo, chỉ có test đơn vị `ApproveLockAndUnlock_…`); ghi chú biểu đồ trống với DB rỗng; Safari/Edge; hiệu năng NFR-01 |
+| Phát hiện nhỏ (chưa sửa) | Ô "Số lượt đặt trước tối đa" ở Dashboard có `max="0"` (`valuemax=0`) trong HTML, nên nhập giá trị > 0 có thể bị trình duyệt báo sai khi kiểm tra HTML5; cần xem `Views/Admin/_PolicyForm`/`Dashboard.cshtml` |
 
 ## 4. Điểm cần Phúc quyết định
 
-1. **FR-00-02, FR-00-03** là việc của Hảo; PR #27 conflict. Cần xem `origin/feature/FR-00-02-register-hao` trước khi viết (Bước C).
+1. **FR-00-02** đã có commit của Hảo (`origin/feature/FR-00-02-register-hao`, `8aa4f99`) nhưng xung đột với `main` ở `IAccountRepository.cs` và `AccountRepository.cs`; Phúc quyết định để **Hảo tự xử lý nhánh của mình**. **FR-00-03** đã được Phúc làm thay (xem bảng trên).
 2. **FR-02-04**: SRS yêu cầu xác nhận của Admin khi chưa có mức phí mặc định, nhưng code luôn có mặc định. Hoặc ghi nhận "Lệch có chủ đích" (đơn giản hơn SRS), hoặc bổ sung luồng. Bổ sung luồng có thể buộc đổi schema, nên dừng lại hỏi.
-3. **FR-03-03**: thêm ghi chú khi biểu đồ không có dữ liệu là sửa nhỏ ở `_MonthlyChart.cshtml`, không đụng schema.
-4. **FR-02-05 Excel** chưa có (Bước C, mục 4).
+3. ~~**FR-03-03** ghi chú biểu đồ trống~~ đã làm (Phúc đồng ý).
+4. ~~**FR-02-05 Excel**~~ đã làm trên nhánh `feature/FR-02-05-excel-phuc`.
 5. **NFR-04**: có nên bật retry lỗi tạm thời không? Việc này nằm ở cấu hình `AddInfrastructure` hoặc `Program.cs`, nên chỉ Phúc quyết định.
 
 ## 5. Lệch SRS có chủ đích (chỉ ghi nhận)

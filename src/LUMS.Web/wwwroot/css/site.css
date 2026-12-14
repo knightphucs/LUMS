@@ -331,7 +331,7 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
     .opac-form .chip select { max-width: calc(100vw - 96px); text-overflow: ellipsis; }
 }
 
-.pager { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: var(--s3); font-size: 12px; }
+.pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: var(--s3); font-size: 12px; }
 .pager a, .pager span {
     min-width: 32px; height: 32px; display: inline-grid; place-items: center;
     border-radius: var(--radius-sm); color: var(--c-muted);
@@ -728,7 +728,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 
 @media (max-width: 768px) {
     .reader-shell {
-        grid-template-columns: 1fr;
+        /* minmax(0, 1fr): thanh điều hướng nowrap rộng 535px không được kéo cả trang rộng quá 375px (NFR-03). */
+        grid-template-columns: minmax(0, 1fr);
         min-height: 0;
         align-content: start;
     }
