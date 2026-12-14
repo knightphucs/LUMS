@@ -220,10 +220,6 @@
         });
     });
 
-    document.querySelectorAll('[data-print]').forEach(function (button) {
-        button.addEventListener('click', function () { window.print(); });
-    });
-
     // Phạt & Hỏng/Mất (FR-02-04): đổi loại sự cố → điền phí mặc định theo Quy định,
     // trừ khi Thủ thư đã tự sửa số tiền (khác phí mặc định của loại đang chọn).
     document.querySelectorAll('form[data-incident-form]').forEach(function (form) {

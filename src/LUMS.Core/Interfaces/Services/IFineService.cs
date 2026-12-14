@@ -20,6 +20,9 @@ public interface IFineService
     /// <summary>Danh sách phiếu phạt (mới nhất trước), lọc theo mã thẻ / email Độc giả và trạng thái chưa thanh toán.</summary>
     Task<IReadOnlyList<FineDto>> GetFinesAsync(string? readerCode, bool unpaidOnly, CancellationToken ct = default);
 
+    /// <summary>Thông tin phiếu đã thanh toán để xuất biên lai (FR-02-05).</summary>
+    Task<FineDto> GetPaidFineAsync(int id, CancellationToken ct = default);
+
     /// <summary>Đánh dấu đã thu tiền một phiếu phạt → "Đã thanh toán"; ghi SystemLog.</summary>
     Task MarkPaidAsync(int fineId, int librarianId, CancellationToken ct = default);
 }

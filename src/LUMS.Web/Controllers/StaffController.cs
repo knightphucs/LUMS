@@ -1,4 +1,3 @@
-using System.Text.Json;
 using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
@@ -21,9 +20,6 @@ public class StaffController : Controller
     public const string BookFormIdKey = "BookFormId";
     public const string MergeSuggestionKey = "MergeSuggestion";
 
-    // Khoá TempData: biên lai (JSON) của giao dịch vừa xác nhận ở quầy Mượn/Trả.
-    private const string ReceiptKey = "CirculationReceipt";
-
     private readonly IBookService _books;
     private readonly ILoanService _loans;
     private readonly IFineService _fines;
@@ -37,8 +33,23 @@ public class StaffController : Controller
 
     // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
     [HttpGet]
-    public async Task<IActionResult> Circulation(string? readerCode, CancellationToken ct) =>
-        View(await BuildCirculationModelAsync(readerCode, new List<string>(), null, null, false, ct));
+    public async Task<IActionResult> Circulation(string? readerCode, Guid? receiptId, CancellationToken ct) =>
+        View(await BuildCirculationModelAsync(readerCode, new List<string>(), null, null, false, ct,
+            receipt: CirculationReceiptStore.Find(TempData, receiptId, User.GetAccountId())));
+
+    // FR-02-05: tải biên lai của đúng giao dịch được chọn ở quầy.
+    [HttpGet]
+    public IActionResult PrintCirculationReceipt(Guid? receiptId)
+    {
+        var receipt = CirculationReceiptStore.Find(TempData, receiptId, User.GetAccountId());
+        if (receipt is null)
+        {
+            TempData["Error"] = CirculationReceiptStore.MissingMessage;
+            return RedirectToAction(nameof(Circulation));
+        }
+
+        return File(ReceiptPdf.Render(receipt), ReceiptPdf.ContentType, ReceiptPdf.FileName(receipt));
+    }
 
     /// <summary>
     /// POST /Staff/Circulation — mọi thao tác trên màn hình quầy, danh sách bản sao gửi kèm qua các ô ẩn copyIds:
@@ -90,14 +101,13 @@ public class StaffController : Controller
             try
             {
                 var result = await _loans.ProcessCirculationAsync(readerCode, cart, User.GetAccountId(), ct);
-                var receipt = BuildReceipt(result);
-                TempData[ReceiptKey] = JsonSerializer.Serialize(receipt);
+                var receipt = CirculationReceiptStore.Save(TempData, result, User);
                 var parts = new List<string>();
                 if (result.CheckOuts.Count > 0) parts.Add($"{result.CheckOuts.Count} mượn");
                 if (result.CheckIns.Count > 0) parts.Add($"{result.CheckIns.Count} trả");
                 TempData["Flash"] = $"Đã xử lý {receipt.Lines.Count} giao dịch ({string.Join(", ", parts)}).";
                 // PRG: F5 không xử lý lại; giữ Độc giả trên màn hình để phục vụ tiếp.
-                return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader?.Code });
+                return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader?.Code, receiptId = receipt.Id });
             }
             catch (NotImplementedException)
             {
@@ -120,6 +130,7 @@ public class StaffController : Controller
         CancellationToken ct)
     {
         CheckInResult? checkInResult = null;
+        CirculationReceipt? receipt = null;
         string? error = null;
         string? scan = copyId?.Trim();
 
@@ -129,6 +140,8 @@ public class StaffController : Controller
                 scan ?? string.Empty,
                 User.GetAccountId(),
                 ct);
+            receipt = CirculationReceiptStore.Save(TempData,
+                new CirculationResultDto(null, Array.Empty<CheckOutResult>(), new[] { checkInResult }), User);
         }
         catch (Exception ex) when (ex is DomainException or NotFoundException)
         {
@@ -142,7 +155,8 @@ public class StaffController : Controller
             error is null ? null : scan,
             false,
             ct,
-            checkInResult);
+            checkInResult,
+            receipt);
 
         return View(nameof(Circulation), model);
     }
@@ -268,7 +282,8 @@ public class StaffController : Controller
     string? scan,
     bool showLoans,
     CancellationToken ct,
-    CheckInResult? checkInResult = null)
+    CheckInResult? checkInResult = null,
+    CirculationReceipt? receipt = null)
     {
         CirculationPreviewDto preview;
         try
@@ -294,12 +309,6 @@ public class StaffController : Controller
             }
         }
 
-        CirculationReceipt? receipt = null;
-        if (TempData[ReceiptKey] is string json)
-        {
-            receipt = JsonSerializer.Deserialize<CirculationReceipt>(json);
-        }
-
         return new CirculationViewModel
         {
             ReaderCode = readerCode?.Trim(),
@@ -313,17 +322,6 @@ public class StaffController : Controller
             Receipt = receipt,
             Stats = await _loans.GetCirculationStatsAsync(ct)
         };
-    }
-
-    private CirculationReceipt BuildReceipt(CirculationResultDto result)
-    {
-        var lines = result.CheckIns
-            .Select(i => new CirculationReceiptLine(i.CopyId, i.BookTitle, CirculationItemType.Tra, i.ReturnedDate, i.FineAmount))
-            .Concat(result.CheckOuts
-                .Select(o => new CirculationReceiptLine(o.CopyId, o.BookTitle, CirculationItemType.Muon, o.DueDate, 0m)))
-            .ToList();
-        return new CirculationReceipt(
-            DateTime.Now, User.GetFullName(), result.Reader?.FullName, result.Reader?.Code, lines);
     }
 
     private async Task<BookSearchViewModel> BuildBooksModelAsync(
@@ -421,6 +419,7 @@ public class StaffController : Controller
         {
             await _fines.MarkPaidAsync(id, User.GetAccountId(), ct);
             TempData["Flash"] = $"Đã thu tiền phiếu phạt #{id}.";
+            TempData["PaidFineId"] = id;
         }
         catch (Exception ex) when (ex is DomainException or NotFoundException)
         {
@@ -428,6 +427,21 @@ public class StaffController : Controller
         }
 
         return RedirectToAction(nameof(Fines), new { readerCode, all = all ? true : (bool?)null });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PrintFineReceipt(int id, string? readerCode, bool all, CancellationToken ct)
+    {
+        try
+        {
+            var fine = await _fines.GetPaidFineAsync(id, ct);
+            return File(ReceiptPdf.Render(fine), ReceiptPdf.ContentType, ReceiptPdf.FileName(fine));
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Fines), new { readerCode, all = all ? true : (bool?)null });
+        }
     }
 
     private async Task<FinesViewModel> BuildFinesModelAsync(

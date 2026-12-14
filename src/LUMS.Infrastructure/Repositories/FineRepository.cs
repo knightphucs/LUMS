@@ -56,6 +56,12 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
             .ToListAsync(ct);
     }
 
+    public Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default) =>
+        Db.Fines.AsNoTracking()
+            .Include(f => f.Reader)
+            .Include(f => f.Copy).ThenInclude(c => c!.BookTitle)
+            .FirstOrDefaultAsync(f => f.Id == id, ct);
+
     public Task<Fine?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
         Db.Fines
             .Include(f => f.Reader)

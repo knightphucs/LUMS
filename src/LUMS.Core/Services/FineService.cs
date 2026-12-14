@@ -138,12 +138,24 @@ public class FineService : IFineService
         string? readerCode, bool unpaidOnly, CancellationToken ct = default)
     {
         var items = await _fines.SearchAsync(readerCode, unpaidOnly, ListLimit, ct);
-        return items
-            .Select(f => new FineDto(
-                f.Id, f.Reader.Code, f.Reader.FullName, f.Type, f.Amount, f.CopyId, f.Copy?.BookTitle?.Title,
-                f.Note, f.HandledAt, f.PaymentStatus, f.PaidAt))
-            .ToList();
+        return items.Select(ToDto).ToList();
     }
+
+    public async Task<FineDto> GetPaidFineAsync(int id, CancellationToken ct = default)
+    {
+        var fine = await _fines.GetByIdWithDetailsAsync(id, ct)
+                   ?? throw new NotFoundException("Không tìm thấy phiếu phạt để xuất biên lai.");
+        if (fine.PaymentStatus != PaymentStatus.DaThanhToan)
+        {
+            throw new DomainException("Phiếu phạt chưa thanh toán nên chưa có biên lai để xuất.");
+        }
+
+        return ToDto(fine);
+    }
+
+    private static FineDto ToDto(Fine f) => new(
+        f.Id, f.Reader.Code, f.Reader.FullName, f.Type, f.Amount, f.CopyId, f.Copy?.BookTitle?.Title,
+        f.Note, f.HandledAt, f.PaymentStatus, f.PaidAt);
 
     public async Task MarkPaidAsync(int fineId, int librarianId, CancellationToken ct = default)
     {

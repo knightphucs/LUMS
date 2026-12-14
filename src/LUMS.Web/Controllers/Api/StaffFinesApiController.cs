@@ -1,5 +1,6 @@
 using LUMS.Core.Dtos;
 using LUMS.Core.Interfaces.Services;
+using LUMS.Web.Presentation;
 using LUMS.Web.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -73,5 +74,17 @@ public class StaffFinesApiController : ControllerBase
     {
         await _fines.MarkPaidAsync(id, User.GetAccountId(), ct);
         return NoContent();
+    }
+
+    /// <summary>Tải biên lai PDF của phiếu phạt đã thanh toán (FR-02-05).</summary>
+    [HttpGet("{id:int}/receipt")]
+    [Produces(ReceiptPdf.ContentType)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> DownloadReceipt(int id, CancellationToken ct)
+    {
+        var fine = await _fines.GetPaidFineAsync(id, ct);
+        return File(ReceiptPdf.Render(fine), ReceiptPdf.ContentType, ReceiptPdf.FileName(fine));
     }
 }
