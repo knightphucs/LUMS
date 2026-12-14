@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<ISystemLogRepository, SystemLogRepository>();
 
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPasswordResetTokenProtector, DataProtectionResetTokenProtector>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 
         // RootPath do tầng Web cấu hình (wwwroot/uploads) qua services.Configure<FileStorageOptions>.

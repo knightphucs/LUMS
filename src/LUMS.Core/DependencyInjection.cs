@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IFineService, FineService>();
         services.AddScoped<ISystemLogService, SystemLogService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
 
         return services;
     }
