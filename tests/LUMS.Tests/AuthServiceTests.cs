@@ -396,6 +396,46 @@ public async Task Register_EmailEqualsExistingCode_ReturnsFailure()
 }
 
 [Fact]
+public async Task Register_DuplicateCode_IsMarkedAsConflict()
+{
+    AddAccount();
+
+    var result = await CreateSut().RegisterAsync(
+        new RegisterRequest("Nguyen Van B", "22500001", "another@example.com", "NewPassword@123", ReaderType.SinhVien));
+
+    Assert.False(result.Succeeded);
+    Assert.True(result.IsConflict);
+}
+
+[Theory]
+[InlineData("short", "Mật khẩu")]                       // dưới 8 ký tự
+[InlineData("NewPassword@123", "Email")]                // email sai định dạng (xem email bên dưới)
+public async Task Register_InvalidData_ReturnsNonConflictFailure(string password, string expected)
+{
+    var email = expected == "Email" ? "khong-phai-email" : "ok@example.com";
+
+    var result = await CreateSut().RegisterAsync(
+        new RegisterRequest("Nguyen Van B", "22500099", email, password, ReaderType.SinhVien));
+
+    Assert.False(result.Succeeded);
+    Assert.False(result.IsConflict);
+    Assert.Contains(expected, result.Error);
+    Assert.Empty(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
+
+[Fact]
+public async Task Register_CodeLongerThanColumn_ReturnsFailure()
+{
+    var result = await CreateSut().RegisterAsync(
+        new RegisterRequest("Nguyen Van B", new string('1', 21), "ok@example.com", "NewPassword@123", ReaderType.SinhVien));
+
+    Assert.False(result.Succeeded);
+    Assert.False(result.IsConflict);
+    Assert.Empty(_accounts.Items);
+}
+
+[Fact]
 public async Task Register_MissingInformation_ReturnsFailure()
 {
     var request = new RegisterRequest(

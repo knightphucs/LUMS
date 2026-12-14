@@ -28,9 +28,10 @@ public record RegisterRequest(
     ReaderType ReaderType
 );
 
-public record RegisterResult(bool Succeeded, string? Error)
+/// <param name="IsConflict">True khi thất bại do mã/email đã tồn tại (khác với dữ liệu nhập sai).</param>
+public record RegisterResult(bool Succeeded, string? Error, bool IsConflict = false)
 {
     public static RegisterResult Success() => new(true, null);
 
-    public static RegisterResult Fail(string error) => new(false, error);
+    public static RegisterResult Fail(string error, bool isConflict = false) => new(false, error, isConflict);
 }

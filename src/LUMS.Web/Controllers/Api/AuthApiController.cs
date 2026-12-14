@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using LUMS.Core.Dtos;
+using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -55,6 +57,34 @@ public class AuthApiController : ControllerBase
         CsrfCookie.Issue(HttpContext);
 
         return Ok(new CurrentUserDto(user.Id, user.FullName, user.Code, user.Role.ToString(), user.AvatarImage));
+    }
+
+    /// <summary>Đăng ký tài khoản Độc giả (FR-00-02) — không cần đăng nhập. Tài khoản chờ Admin duyệt mới đăng nhập được.</summary>
+    /// <response code="201">Đã tạo tài khoản, đang chờ xác nhận.</response>
+    /// <response code="400">Thiếu thông tin, mật khẩu xác nhận không khớp hoặc dữ liệu không hợp lệ.</response>
+    /// <response code="409">Mã hoặc email đã được sử dụng.</response>
+    [HttpPost("register")]
+    [ProducesResponseType<RegisterApiResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Register(RegisterApiRequest request, CancellationToken ct)
+    {
+        if (request.Password != request.ConfirmPassword)
+            return Problem(detail: "Mật khẩu xác nhận không khớp.", statusCode: StatusCodes.Status400BadRequest, title: "Dữ liệu không hợp lệ");
+
+        var result = await _auth.RegisterAsync(
+            new RegisterRequest(request.FullName, request.Code, request.Email, request.Password, request.ReaderType), ct);
+
+        if (!result.Succeeded)
+        {
+            var error = result.Error ?? "Đăng ký không thành công.";
+            if (result.IsConflict)
+                throw new DomainException(error);   // → 409 qua ApiExceptionFilter
+            return Problem(detail: error, statusCode: StatusCodes.Status400BadRequest, title: "Dữ liệu không hợp lệ");
+        }
+
+        return StatusCode(StatusCodes.Status201Created,
+            new RegisterApiResponse("Đăng ký thành công! Tài khoản đang chờ Admin xác nhận."));
     }
 
     /// <summary>Đăng xuất (xóa cookie phiên).</summary>

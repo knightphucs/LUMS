@@ -43,6 +43,19 @@ public record CreateReservationRequest(int BookTitleId);
 /// <param name="Note">Ghi chú (tối đa 500 ký tự).</param>
 public record RecordIncidentApiRequest(string CopyId, FineType Type, decimal? Amount = null, string? Note = null);
 
+/// <summary>Đăng ký tài khoản Độc giả (FR-00-02). Tài khoản mới ở trạng thái "Chờ xác nhận" cho đến khi Admin duyệt.</summary>
+/// <param name="FullName">Họ và tên (tối đa 100 ký tự).</param>
+/// <param name="Code">MSSV / mã nhân viên (tối đa 20 ký tự).</param>
+/// <param name="Email">Email (tối đa 100 ký tự).</param>
+/// <param name="Password">Mật khẩu 8–100 ký tự.</param>
+/// <param name="ConfirmPassword">Nhập lại mật khẩu, phải trùng <c>Password</c>.</param>
+/// <param name="ReaderType"><c>SinhVien</c> hoặc <c>GiangVien</c>.</param>
+public record RegisterApiRequest(
+    string FullName, string Code, string Email, string Password, string ConfirmPassword, ReaderType ReaderType);
+
+/// <summary>Kết quả đăng ký thành công.</summary>
+public record RegisterApiResponse(string Message);
+
 /// <summary>Tiền phạt của Độc giả (VND).</summary>
 /// <param name="OverdueFines">Phạt quá hạn tạm tính của các sách đang mượn.</param>
 /// <param name="UnpaidFines">Phiếu phạt đã ghi nhận nhưng chưa thanh toán.</param>
