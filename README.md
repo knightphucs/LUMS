@@ -297,6 +297,7 @@ Luồng một request: URL `/{controller}/{action}/{id?}` (VD `/Books/Details/3`
 | `/Staff/Circulation`, `POST /Staff/Circulation/CheckIn` | `Staff.Circulation`, `Staff.CheckIn` | Thủ thư, Admin |
 | `/Staff/Loans`, `POST /Staff/ExpireHolds` | `Staff.Loans`, `Staff.ExpireHolds` | Thủ thư, Admin |
 | `/Staff/Fines` | `Staff.Fines` | Thủ thư, Admin |
+| `/Reader/Favorites`, `POST /Reader/AddFavorite`, `POST /Reader/RemoveFavorite` | `Reader.Favorites`, `AddFavorite`, `RemoveFavorite` | Độc giả |
 | `/Profile` | `Profile.Index` | Mọi vai trò đã đăng nhập |
 | `/Admin/Dashboard`, `POST /Admin/SavePolicy` | `Admin.Dashboard`, `Admin.SavePolicy` | Admin |
 | `/Admin/Accounts` (tạo, sửa, khóa, mở khóa, duyệt) | `Admin.Accounts`, `CreateAccount`, `UpdateAccount`, `LockAccount`, `UnlockAccount`, `ApproveAccount` | Admin |
@@ -340,6 +341,7 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 | UC-02-03 / 04 | Phiếu phạt, thanh toán | `FineService`, `/Staff/Fines` |
 | UC-02-05 | Biên lai PDF (đã merge) / xuất Excel kiểm kê *(nhánh riêng, chờ merge)* | QuestPDF; `InventoryExportService`, `BookInventoryExcelExporter` (ClosedXML) |
 | UC-00-03 | Quên mật khẩu *(nhánh riêng, chờ merge)* | `PasswordResetService`, `DataProtectionResetTokenProtector`, token 30 phút dùng một lần |
+| (ngoài SRS) | Sách yêu thích: nút ở trang chi tiết sách + `/Reader/Favorites`; API `/api/favorites`; bảng `YEU_THICH` (migration `AddFavorites`) | `FavoriteService`, `FavoriteRepository` |
 | UC-03-01 | Quản lý tài khoản | `AccountService`, `/Admin/Accounts` |
 | UC-03-02 | Cấu hình quy định | `PolicyService`, form ở Dashboard (mỗi lần lưu thêm một dòng mới → giữ lịch sử) |
 | UC-03-03 | Thống kê Dashboard (thẻ, biểu đồ, bảng đều dẫn tới trang chi tiết) | `DashboardService`, `Views/Admin/Dashboard.cshtml` |
@@ -354,7 +356,7 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - **`NVARCHAR` thay vì `VARCHAR`:** ERD ghi `VARCHAR`, nhưng tiếng Việt có dấu cần `NVARCHAR` trong SQL Server. Nên cập nhật lại Chuyên đề 2.
 - **Cookie authentication**, chưa dùng JWT: phù hợp web MVC render phía server; JWT là bước nâng cấp nếu cần cho ứng dụng di động.
 - Menu nhân viên (Dashboard / Kho sách / OPAC) là phần thêm ngoài wireframe.
-- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout` và `AddAccountAvatar`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
+- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout`, `AddAccountAvatar`, `AddIncidentFeesAndFinePaidAt` và `AddFavorites`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
 
 **Chưa làm hoặc chưa merge** (chi tiết và kết quả kiểm thử: `docs/SRS-coverage.md`)
 - **Đăng ký (UC-00-02):** nhánh của Hảo (`feature/FR-00-02-register-hao`) đang xung đột với `main` ở `IAccountRepository` và `AccountRepository`; Hảo tự xử lý. Hệ quả: luồng *Duyệt* tài khoản chỉ có test đơn vị, chưa thử được trên giao diện.

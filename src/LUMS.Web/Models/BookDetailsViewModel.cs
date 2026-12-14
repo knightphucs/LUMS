@@ -14,6 +14,9 @@ public class BookDetailsViewModel
     /// <summary>Lý do Độc giả đang đăng nhập chưa đặt trước được (đang mượn sách này, đạt tối đa…); null = được.</summary>
     public string? ReserveBlockedReason { get; init; }
 
+    /// <summary>Độc giả đang đăng nhập đã thêm đầu sách này vào yêu thích.</summary>
+    public bool IsFavorite { get; init; }
+
     /// <summary>Hết bản sao sẵn sàng nhưng vẫn có bản sao đang được mượn / giữ chỗ → hiện nút "Đặt trước".</summary>
     public bool IsReservable =>
         Book.AvailableCopies == 0 &&
