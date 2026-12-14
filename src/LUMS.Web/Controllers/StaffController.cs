@@ -227,6 +227,31 @@ public class StaffController : Controller
         string? keyword, string? category, string? status, int pageNumber = 1, CancellationToken ct = default) =>
         View(await BuildBooksModelAsync(keyword, category, status, pageNumber, ct));
 
+    // GET /Staff/ExportBooks?keyword=&category=&status=  (FR-02-05) — tải Excel kiểm kê theo đúng bộ lọc đang áp dụng.
+    // Service nhận qua [FromServices] để không đổi constructor.
+    [HttpGet]
+    public async Task<IActionResult> ExportBooks(
+        string? keyword, string? category, string? status,
+        [FromServices] IInventoryExportService export, CancellationToken ct)
+    {
+        try
+        {
+            var file = await export.ExportBooksAsync(new BookSearchCriteria
+            {
+                Keyword = keyword,
+                Category = category,
+                InStock = BookSearchViewModel.ToInStock(status)
+            }, ct);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (DomainException ex)
+        {
+            // Không có dữ liệu trong phạm vi chọn → báo "không có gì để xuất" và giữ nguyên bộ lọc.
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Books), new { keyword, category, status });
+        }
+    }
+
     // POST /Staff/CreateBook  (FR-02-03) — form gửi các trường của CreateBookRequest.
     [HttpPost]
     [RequestSizeLimit(FormFileExtensions.UploadRequestLimit)]
