@@ -1,3 +1,4 @@
+
 using LUMS.Core.Entities;
 using LUMS.Core.Interfaces.Repositories;
 
@@ -14,6 +15,16 @@ public sealed class FakeAccountRepository : IAccountRepository
         var account = Items.FirstOrDefault(a =>
             string.Equals(a.Email, emailOrCode, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a.Code, emailOrCode, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(account);
+    }
+
+    public Task<Account?> GetByEmailAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        var account = Items.FirstOrDefault(a =>
+            string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase));
 
         return Task.FromResult(account);
     }
