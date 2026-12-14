@@ -532,6 +532,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .auth-card { width: min(100%, 440px); border: 1px solid var(--c-border); border-radius: var(--radius-lg); padding: var(--s4) var(--s3); background: var(--c-surface); }
 .auth-card h1 { font-size: 24px; font-weight: 600; margin-bottom: var(--s3); }
 .auth-card__foot { border-top: 1px solid var(--c-border); margin-top: var(--s3); padding-top: var(--s2); font-size: 12px; color: var(--c-muted); }
+.register-intro { margin: calc(var(--s1) * -1) 0 var(--s3); }
+.register-note { margin-top: var(--s2); line-height: 1.5; }
 .demo-accounts { margin-top: var(--s3); font-size: 12px; color: var(--c-muted); }
 .demo-accounts summary { cursor: pointer; color: var(--c-primary); }
 .demo-accounts p { margin-top: var(--s1); }
