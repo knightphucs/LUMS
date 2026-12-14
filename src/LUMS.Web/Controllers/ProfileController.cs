@@ -1,7 +1,7 @@
-
 using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
+using LUMS.Web.Models;
 using LUMS.Web.Presentation;
 using LUMS.Web.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LUMS.Web.Controllers;
 
 /// <summary>
-/// Trang hồ sơ cá nhân — dùng chung cho mọi vai trò.
+/// Trang hồ sơ cá nhân, dùng chung cho mọi vai trò.
 /// Người dùng chỉ được xem và cập nhật tài khoản của chính mình.
 /// </summary>
 [Authorize]
@@ -18,28 +18,36 @@ public class ProfileController : Controller
 {
     private readonly IProfileService _profiles;
 
+    /// <summary>
+    /// Khởi tạo controller hồ sơ cá nhân.
+    /// </summary>
     public ProfileController(IProfileService profiles)
     {
         _profiles = profiles;
     }
 
-    // GET /Profile
+    /// <summary>
+    /// Hiển thị thông tin hồ sơ của tài khoản đang đăng nhập.
+    /// </summary>
+    [HttpGet]
     public async Task<IActionResult> Index(CancellationToken ct) =>
         View(await _profiles.GetAsync(User.GetAccountId(), ct));
 
-    // POST /Profile/UpdateProfile
+    /// <summary>
+    /// Cập nhật thông tin cá nhân.
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateProfile(
-        UpdateProfileRequest request,
+        UpdateProfileViewModel request,
         CancellationToken ct)
     {
         if (!ModelState.IsValid)
         {
             TempData["Error"] = ModelState.Values
-                .SelectMany(v => v.Errors)
-                .Select(e => e.ErrorMessage)
-                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                .SelectMany(value => value.Errors)
+                .Select(error => error.ErrorMessage)
+                .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
                 ?? "Thông tin cập nhật không hợp lệ.";
 
             return RedirectToAction(nameof(Index));
@@ -47,16 +55,21 @@ public class ProfileController : Controller
 
         try
         {
+            var dto = new UpdateProfileRequest(
+                request.FullName,
+                request.Email,
+                request.PhoneNumber);
+
             await _profiles.UpdateProfileAsync(
-    User.GetAccountId(),
-    request,
-    ct);
+                User.GetAccountId(),
+                dto,
+                ct);
 
-await AuthCookie.RefreshFullNameAsync(
-    HttpContext,
-    request.FullName.Trim());
+            await AuthCookie.RefreshFullNameAsync(
+                HttpContext,
+                request.FullName.Trim());
 
-TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
+            TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
         }
         catch (DomainException ex)
         {
@@ -66,14 +79,26 @@ TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
         return RedirectToAction(nameof(Index));
     }
 
-    // POST /Profile/ChangePassword
+    /// <summary>
+    /// Thay đổi mật khẩu của tài khoản đang đăng nhập.
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangePassword(
-        ChangePasswordRequest request,
+        ChangePasswordViewModel request,
         CancellationToken ct)
     {
-        // Validate on the server before calling the service.
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = ModelState.Values
+                .SelectMany(value => value.Errors)
+                .Select(error => error.ErrorMessage)
+                .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
+                ?? "Thông tin đổi mật khẩu không hợp lệ.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
         if (string.IsNullOrWhiteSpace(request.CurrentPassword))
         {
             TempData["Error"] = "Vui lòng nhập mật khẩu hiện tại.";
@@ -116,22 +141,16 @@ TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
             return RedirectToAction(nameof(Index));
         }
 
-        if (!ModelState.IsValid)
-        {
-            TempData["Error"] = ModelState.Values
-                .SelectMany(v => v.Errors)
-                .Select(e => e.ErrorMessage)
-                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
-                ?? "Thông tin đổi mật khẩu không hợp lệ.";
-
-            return RedirectToAction(nameof(Index));
-        }
-
         try
         {
+            var dto = new ChangePasswordRequest(
+                request.CurrentPassword,
+                request.NewPassword,
+                request.ConfirmNewPassword);
+
             await _profiles.ChangePasswordAsync(
                 User.GetAccountId(),
-                request,
+                dto,
                 ct);
 
             TempData["Flash"] = "Đã đổi mật khẩu thành công.";
@@ -144,8 +163,11 @@ TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
         return RedirectToAction(nameof(Index));
     }
 
-    // POST /Profile/Avatar — multipart, ô file tên "avatar".
+    /// <summary>
+    /// Tải lên và cập nhật ảnh đại diện.
+    /// </summary>
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequestSizeLimit(FormFileExtensions.UploadRequestLimit)]
     [RequestFormLimits(
         MultipartBodyLengthLimit = FormFileExtensions.UploadRequestLimit)]
@@ -183,8 +205,11 @@ TempData["Flash"] = "Đã cập nhật thông tin cá nhân.";
         return RedirectToAction(nameof(Index));
     }
 
-    // POST /Profile/RemoveAvatar
+    /// <summary>
+    /// Gỡ ảnh đại diện của tài khoản đang đăng nhập.
+    /// </summary>
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> RemoveAvatar(CancellationToken ct)
     {
         await _profiles.RemoveAvatarAsync(User.GetAccountId(), ct);
