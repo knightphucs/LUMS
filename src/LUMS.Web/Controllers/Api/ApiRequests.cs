@@ -43,6 +43,15 @@ public record CreateReservationRequest(int BookTitleId);
 /// <param name="Note">Ghi chú (tối đa 500 ký tự).</param>
 public record RecordIncidentApiRequest(string CopyId, FineType Type, decimal? Amount = null, string? Note = null);
 
+/// <summary>Tiền phạt của Độc giả (VND).</summary>
+/// <param name="OverdueFines">Phạt quá hạn tạm tính của các sách đang mượn.</param>
+/// <param name="UnpaidFines">Phiếu phạt đã ghi nhận nhưng chưa thanh toán.</param>
+/// <param name="Total">Tổng hai khoản trên.</param>
+public record MyFinesDto(decimal OverdueFines, decimal UnpaidFines, decimal Total);
+
+/// <summary>Số lượt giữ chỗ quá hạn vừa được giải phóng.</summary>
+public record ExpireHoldsResult(int Expired);
+
 /// <summary>Yêu cầu liên kết đặt lại mật khẩu (FR-00-03).</summary>
 /// <param name="Identifier">Email hoặc MSSV / Mã nhân viên.</param>
 public record ForgotPasswordRequest(string Identifier);

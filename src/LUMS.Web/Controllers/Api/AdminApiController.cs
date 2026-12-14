@@ -16,17 +16,26 @@ public class AdminApiController : ControllerBase
 {
     private readonly IDashboardService _dashboard;
     private readonly IPolicyService _policies;
+    private readonly ISystemLogService _systemLog;
 
-    public AdminApiController(IDashboardService dashboard, IPolicyService policies)
+    public AdminApiController(IDashboardService dashboard, IPolicyService policies, ISystemLogService systemLog)
     {
         _dashboard = dashboard;
         _policies = policies;
+        _systemLog = systemLog;
     }
 
     /// <summary>Số liệu tổng quan: sách đang mượn/quá hạn, tiền phạt tháng này, tài khoản, nhật ký hệ thống, quy định hiện hành.</summary>
     [HttpGet("dashboard")]
     public async Task<ActionResult<AdminDashboardDto>> GetDashboard(CancellationToken ct) =>
         Ok(await _dashboard.GetAsync(ct));
+
+    /// <summary>Nhật ký hệ thống (FR-03-04): lọc theo khoảng ngày và từ khóa (nội dung hoặc tên người thực hiện), mới nhất trước.</summary>
+    /// <response code="409">Ngày bắt đầu sau ngày kết thúc.</response>
+    [HttpGet("system-log")]
+    public async Task<ActionResult<PagedResult<SystemLogDto>>> GetSystemLog(
+        [FromQuery] SystemLogCriteria criteria, CancellationToken ct) =>
+        Ok(await _systemLog.SearchAsync(criteria, ct));
 
     /// <summary>Quy định mượn trả hiện hành.</summary>
     [HttpGet("policy")]
