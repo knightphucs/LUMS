@@ -74,7 +74,29 @@
                 <a class="btn btn--accent" asp-controller="Account" asp-action="Login"
                    asp-route-returnUrl="@Url.Action("Details", "Books", new { id = book.Id })">Đăng nhập để đặt trước</a>
             }
-            <button type="button" class="btn btn--outline-muted" data-toast="Chức năng yêu thích chưa nằm trong phạm vi bản demo.">Thêm yêu thích</button>
+            @if (isReader)
+            {
+                @* Yêu thích: lưu theo tài khoản Độc giả, xem lại ở /Reader/Favorites. *@
+                if (Model.IsFavorite)
+                {
+                    <form method="post" asp-controller="Reader" asp-action="RemoveFavorite">
+                        <input type="hidden" name="bookId" value="@book.Id" />
+                        <button type="submit" class="btn btn--outline" aria-pressed="true">♥ Bỏ yêu thích</button>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-controller="Reader" asp-action="AddFavorite">
+                        <input type="hidden" name="bookId" value="@book.Id" />
+                        <button type="submit" class="btn btn--outline-muted" aria-pressed="false">♡ Thêm yêu thích</button>
+                    </form>
+                }
+            }
+            else if (User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn--outline-muted" asp-controller="Account" asp-action="Login"
+                   asp-route-returnUrl="@Url.Action("Details", "Books", new { id = book.Id })">Đăng nhập để yêu thích</a>
+            }
         </div>
 
         @if (Model.IsReservable && isReader && mine is null && Model.ReserveBlockedReason is not null)

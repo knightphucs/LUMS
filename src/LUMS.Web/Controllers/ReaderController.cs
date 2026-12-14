@@ -14,11 +14,13 @@ public class ReaderController : Controller
 
     private readonly ILoanService _loans;
     private readonly IReservationService _reservations;
+    private readonly IFavoriteService _favorites;
 
-    public ReaderController(ILoanService loans, IReservationService reservations)
+    public ReaderController(ILoanService loans, IReservationService reservations, IFavoriteService favorites)
     {
         _loans = loans;
         _reservations = reservations;
+        _favorites = favorites;
     }
 
     // GET /Reader/MyLoans
@@ -93,5 +95,41 @@ public class ReaderController : Controller
         }
 
         return RedirectToAction(nameof(Reservations));
+    }
+
+    // GET /Reader/Favorites — danh sách sách yêu thích
+    public async Task<IActionResult> Favorites(CancellationToken ct)
+    {
+        var model = await _favorites.GetMyFavoritesAsync(User.GetAccountId(), ct);
+        return View(model);
+    }
+
+    // POST /Reader/AddFavorite — nút "Thêm yêu thích" ở trang chi tiết sách
+    [HttpPost]
+    public async Task<IActionResult> AddFavorite(int bookId, CancellationToken ct)
+    {
+        try
+        {
+            await _favorites.AddAsync(User.GetAccountId(), bookId, ct);
+            TempData["Flash"] = "Đã thêm vào danh sách yêu thích.";
+        }
+        catch (NotFoundException)
+        {
+            // Trang chi tiết tự hiện 404 "Không tìm thấy sách".
+        }
+
+        return RedirectToAction("Details", "Books", new { id = bookId });
+    }
+
+    // POST /Reader/RemoveFavorite — bỏ yêu thích từ trang chi tiết sách hoặc từ danh sách yêu thích
+    [HttpPost]
+    public async Task<IActionResult> RemoveFavorite(int bookId, string? returnTo, CancellationToken ct)
+    {
+        await _favorites.RemoveAsync(User.GetAccountId(), bookId, ct);
+        TempData["Flash"] = "Đã bỏ khỏi danh sách yêu thích.";
+
+        return returnTo == "list"
+            ? RedirectToAction(nameof(Favorites))
+            : RedirectToAction("Details", "Books", new { id = bookId });
     }
 }
