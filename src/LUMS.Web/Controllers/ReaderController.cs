@@ -10,6 +10,8 @@ namespace LUMS.Web.Controllers;
 [Authorize(Roles = AppRoles.Reader)]
 public class ReaderController : Controller
 {
+    private const int HistoryPageSize = 10;
+
     private readonly ILoanService _loans;
     private readonly IReservationService _reservations;
 
@@ -33,6 +35,17 @@ public class ReaderController : Controller
             TotalFine = activeLoans.Sum(l => l.OverdueFine) + unpaidFines
         };
         return View(model);
+    }
+
+    // GET /Reader/History?pageNumber= — lịch sử mượn, gồm cả sách đã trả (FR-01-03)
+    public async Task<IActionResult> History(int pageNumber = 1, CancellationToken ct = default)
+    {
+        var result = await _loans.GetHistoryAsync(User.GetAccountId(), pageNumber, HistoryPageSize, ct);
+        return View(new LoanHistoryViewModel
+        {
+            Result = result,
+            Pager = new PagerViewModel(result.Page, result.TotalPages, "/Reader/History", new Dictionary<string, object?>())
+        });
     }
 
     // GET /Reader/Reservations — xem / hủy đặt trước (FR-01-05)

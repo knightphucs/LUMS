@@ -42,6 +42,42 @@ public sealed class FakeLoanRepository : ILoanRepository
                  .Select(g => new MonthlyLoanCount(g.Key.Year, g.Key.Month, g.Count()))
                  .ToList());
 
+    public Task<PagedResult<Loan>> SearchAsync(
+        LoanListStatus status, string? keyword, int? year, int? month, DateOnly today,
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = Items.AsEnumerable();
+        query = status switch
+        {
+            LoanListStatus.DangMuon => query.Where(l => l.ReturnedDate is null),
+            LoanListStatus.QuaHan => query.Where(l => l.ReturnedDate is null && l.DueDate < today),
+            LoanListStatus.DaTra => query.Where(l => l.ReturnedDate is not null),
+            _ => query
+        };
+        if (year is { } y) query = query.Where(l => l.BorrowedAt.Year == y);
+        if (month is { } m) query = query.Where(l => l.BorrowedAt.Month == m);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            query = query.Where(l =>
+                l.CopyId.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                l.Copy.BookTitle.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                l.Reader.FullName.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                l.Reader.Code.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return Task.FromResult(ToPage(query, page, pageSize));
+    }
+
+    public Task<PagedResult<Loan>> GetByReaderAsync(int readerId, int page, int pageSize, CancellationToken ct = default) =>
+        Task.FromResult(ToPage(Items.Where(l => l.ReaderId == readerId), page, pageSize));
+
+    private static PagedResult<Loan> ToPage(IEnumerable<Loan> query, int page, int pageSize)
+    {
+        var matches = query.OrderByDescending(l => l.BorrowedAt).ThenByDescending(l => l.Id).ToList();
+        page = Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(matches.Count / (double)pageSize)));
+        return new PagedResult<Loan>(matches.Skip((page - 1) * pageSize).Take(pageSize).ToList(), matches.Count, page, pageSize);
+    }
+
     public Task AddAsync(Loan entity, CancellationToken ct = default)
     {
         // Mô phỏng cột identity: tự cấp Id tăng dần nếu chưa có.

@@ -73,6 +73,61 @@ public class LoanService : ILoanService
     {
         return _fines.SumUnpaidByReaderAsync(readerId, ct);
     }
+
+    public async Task<PagedResult<LoanHistoryItemDto>> GetHistoryAsync(
+        int readerId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var today = _clock.Today;
+        var result = await _loans.GetByReaderAsync(readerId, Math.Max(1, page), Math.Clamp(pageSize, 1, 50), ct);
+        var items = result.Items
+            .Select(l => new LoanHistoryItemDto(
+                l.Id,
+                l.CopyId,
+                l.Copy.BookTitleId,
+                l.Copy.BookTitle.Title,
+                l.Copy.BookTitle.CoverImage,
+                l.BorrowedAt,
+                l.DueDate,
+                l.ReturnedDate,
+                l.GetOverdueDays(today),
+                l.Status))
+            .ToList();
+        return new PagedResult<LoanHistoryItemDto>(items, result.TotalCount, result.Page, result.PageSize);
+    }
+
+    public async Task<PagedResult<LoanListItemDto>> SearchLoansAsync(
+        LoanListCriteria criteria, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(criteria.Status))
+        {
+            throw new DomainException("Trạng thái lọc khoản mượn không hợp lệ.");
+        }
+
+        if (criteria.Month is < 1 or > 12)
+        {
+            throw new DomainException("Tháng lọc phải từ 1 đến 12.");
+        }
+
+        var today = _clock.Today;
+        var result = await _loans.SearchAsync(
+            criteria.Status, criteria.Keyword?.Trim(), criteria.Year, criteria.Month, today,
+            Math.Max(1, criteria.Page), Math.Clamp(criteria.PageSize, 1, 100), ct);
+
+        var items = result.Items
+            .Select(l => new LoanListItemDto(
+                l.Id,
+                l.CopyId,
+                l.Copy.BookTitle.Title,
+                l.Reader.FullName,
+                l.Reader.Code,
+                l.BorrowedAt,
+                l.DueDate,
+                l.ReturnedDate,
+                l.GetOverdueDays(today),
+                l.Status))
+            .ToList();
+        return new PagedResult<LoanListItemDto>(items, result.TotalCount, result.Page, result.PageSize);
+    }
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)

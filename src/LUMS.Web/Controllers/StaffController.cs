@@ -14,6 +14,7 @@ namespace LUMS.Web.Controllers;
 public class StaffController : Controller
 {
     private const int BooksPageSize = 10;
+    private const int LoansPageSize = 15;
 
     // Khoá ViewData mà _BookDialog.cshtml đọc để mở lại hộp thoại với dữ liệu đã nhập.
     public const string BookFormKey = "BookForm";
@@ -23,12 +24,14 @@ public class StaffController : Controller
     private readonly IBookService _books;
     private readonly ILoanService _loans;
     private readonly IFineService _fines;
+    private readonly IReservationService _reservations;
 
-    public StaffController(IBookService books, ILoanService loans, IFineService fines)
+    public StaffController(IBookService books, ILoanService loans, IFineService fines, IReservationService reservations)
     {
         _books = books;
         _loans = loans;
         _fines = fines;
+        _reservations = reservations;
     }
 
     // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
@@ -159,6 +162,64 @@ public class StaffController : Controller
             receipt);
 
         return View(nameof(Circulation), model);
+    }
+
+    // ===================== Danh sách khoản mượn (đích điều hướng từ Dashboard) =====================
+
+    // GET /Staff/Loans?status=&keyword=&year=&month=&pageNumber=
+    [HttpGet]
+    public async Task<IActionResult> Loans(
+        LoanListStatus status, string? keyword, int? year, int? month, int pageNumber = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var result = await _loans.SearchLoansAsync(new LoanListCriteria
+            {
+                Status = status,
+                Keyword = keyword,
+                Year = year,
+                Month = month,
+                Page = pageNumber,
+                PageSize = LoansPageSize
+            }, ct);
+
+            return View(new LoansViewModel
+            {
+                Status = status,
+                Keyword = keyword?.Trim(),
+                Year = year,
+                Month = month,
+                Result = result,
+                Pager = new PagerViewModel(
+                    result.Page,
+                    result.TotalPages,
+                    "/Staff/Loans",
+                    new Dictionary<string, object?>
+                    {
+                        ["status"] = status == LoanListStatus.TatCa ? null : status.ToString(),
+                        ["keyword"] = keyword,
+                        ["year"] = year,
+                        ["month"] = month
+                    })
+            });
+        }
+        catch (DomainException ex)
+        {
+            // Bộ lọc gõ tay trên URL không hợp lệ (vd tháng 13): quay về danh sách không lọc.
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Loans));
+        }
+    }
+
+    // POST /Staff/ExpireHolds — giải phóng các lượt giữ chỗ đã quá hạn nhận sách (FR-01-05).
+    [HttpPost]
+    public async Task<IActionResult> ExpireHolds(CancellationToken ct)
+    {
+        var count = await _reservations.ExpireOverdueHoldsAsync(ct);
+        TempData["Flash"] = count == 0
+            ? "Không có lượt giữ chỗ nào quá hạn."
+            : $"Đã hết hạn {count} lượt giữ chỗ quá hạn; bản sao được trả về kệ hoặc chuyển cho người đặt kế tiếp.";
+        return RedirectToAction(nameof(Loans));
     }
 
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=

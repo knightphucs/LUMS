@@ -92,6 +92,21 @@ public static class DisplayText
         _ => Neutral
     };
 
+    /// <summary>Nhãn trạng thái khoản mượn: đã trả / quá hạn (theo số ngày trễ tính từ hôm nay) / đang mượn.</summary>
+    public static string LoanStateName(LoanStatus status, int overdueDays) =>
+        status == LoanStatus.DaTra ? "Đã trả" : overdueDays > 0 ? $"Quá hạn {overdueDays} ngày" : "Đang mượn";
+
+    public static string LoanStateBadge(LoanStatus status, int overdueDays) =>
+        status == LoanStatus.DaTra ? Ok : overdueDays > 0 ? Danger : Warn;
+
+    public static string LoanListStatusName(LoanListStatus status) => status switch
+    {
+        LoanListStatus.DangMuon => "Đang mượn (chưa trả)",
+        LoanListStatus.QuaHan => "Quá hạn chưa trả",
+        LoanListStatus.DaTra => "Đã trả",
+        _ => "Tất cả"
+    };
+
     public static string FineTypeName(FineType type) => type switch
     {
         FineType.TreHan => "Trễ hạn",
