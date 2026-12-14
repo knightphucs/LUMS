@@ -24,9 +24,9 @@
     <section class="panel" aria-labelledby="rbac-title">
         <h2 id="rbac-title" class="panel__title">Phân quyền (RBAC)</h2>
         <ul class="plain-list">
-            <li><strong>Admin</strong> - Toàn quyền hệ thống</li>
-            <li><strong>Thủ thư</strong> - Xử lý mượn/trả, kho sách</li>
-            <li><strong>Độc giả</strong> - Tra cứu, gia hạn, đặt trước</li>
+            <li><a asp-controller="Admin" asp-action="Accounts" asp-route-role="@Role.Admin"><strong>Admin</strong> - Toàn quyền hệ thống</a></li>
+            <li><a asp-controller="Admin" asp-action="Accounts" asp-route-role="@Role.ThuThu"><strong>Thủ thư</strong> - Xử lý mượn/trả, kho sách</a></li>
+            <li><a asp-controller="Admin" asp-action="Accounts" asp-route-role="@Role.DocGia"><strong>Độc giả</strong> - Tra cứu, gia hạn, đặt trước</a></li>
         </ul>
     </section>
 </div>
