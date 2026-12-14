@@ -65,7 +65,6 @@ Cách đọc kết luận: **Đủ** = code và test phủ ràng buộc SRS · *
 | Bước D: `/Reader/History` với Độc giả 22300123 | Đạt (38 lượt, có cả "Đã trả" và "Quá hạn N ngày"); Độc giả mới 0 lượt hiển thị "0 lượt" |
 | Bước D: 375 px | Đạt sau khi sửa 2 lỗi có sẵn (xem NFR-03) |
 | **Chưa kiểm** | Luồng **Duyệt** tài khoản từ giao diện (form tạo chỉ có Hoạt động/Đã khóa; cần tài khoản "Chờ xác nhận" từ nhánh đăng ký của Hảo, chỉ có test đơn vị `ApproveLockAndUnlock_…`); ghi chú biểu đồ trống với DB rỗng; Safari/Edge; hiệu năng NFR-01 |
-| Phát hiện nhỏ (chưa sửa) | Ô "Số lượt đặt trước tối đa" ở Dashboard có `max="0"` (`valuemax=0`) trong HTML, nên nhập giá trị > 0 có thể bị trình duyệt báo sai khi kiểm tra HTML5; cần xem `Views/Admin/_PolicyForm`/`Dashboard.cshtml` |
 
 ## 4. Điểm cần Phúc quyết định
 
