@@ -1,0 +1,90 @@
+@model AccountsViewModel
+@* Hộp thoại Tạo / Sửa tài khoản (UC-03-01). Khi AdminController trả lại View vì lỗi hoặc vì ?edit / ?create,
+   Model.Form mang dữ liệu đã nhập và ModelState mang lỗi từng ô → hộp thoại tự mở lại (data-open-on-load). *@
+@{
+    var form = Model.Form;
+    var isEdit = Model.IsEditing;
+    var create = form as CreateAccountRequest;
+    var open = form is not null;
+
+    string? Err(string key) =>
+        ViewData.ModelState.TryGetValue(key, out var entry) ? entry.Errors.FirstOrDefault()?.ErrorMessage : null;
+    var formError = Err(string.Empty);
+
+    // Chỉ tài khoản đang "Chờ xác nhận" mới được giữ nguyên trạng thái đó; Admin không tự chọn được.
+    var statuses = Enum.GetValues<AccountStatus>()
+        .Where(s => s != AccountStatus.ChoXacNhan || Model.EditCurrentStatus == AccountStatus.ChoXacNhan);
+}
+<dialog id="account-dialog" class="dialog" aria-labelledby="account-dialog-title" data-open-on-load="@(open ? "true" : "false")">
+    <form method="post" asp-controller="Admin" asp-action="@(isEdit ? "UpdateAccount" : "CreateAccount")" autocomplete="off">
+        <h2 id="account-dialog-title">@(isEdit ? "Sửa tài khoản" : "Tạo tài khoản mới")</h2>
+        <div class="alert alert--danger" role="alert" hidden="@(formError is null)">@formError</div>
+
+        @if (isEdit)
+        {
+            <input type="hidden" name="id" value="@Model.EditId" />
+        }
+        <input type="hidden" name="fRole" value="@Model.Role" />
+        <input type="hidden" name="fStatus" value="@Model.Status" />
+        <input type="hidden" name="fPage" value="@Model.Result.Page" />
+
+        <div class="field">
+            <label for="a-name">Họ và tên</label>
+            <input id="a-name" name="FullName" type="text" required maxlength="100" value="@form?.FullName" />
+            <span class="field__error">@Err("FullName")</span>
+        </div>
+        <div class="field">
+            <label for="a-email">Email</label>
+            <input id="a-email" name="Email" type="email" required maxlength="150" value="@form?.Email" />
+            <span class="field__error">@Err("Email")</span>
+        </div>
+        <div class="field">
+            <label for="a-code">Mã (MSSV / mã nhân viên)</label>
+            <input id="a-code" name="Code" type="text" required maxlength="30" value="@form?.Code" />
+            <span class="field__error">@Err("Code")</span>
+        </div>
+
+        @if (!isEdit)
+        {
+            <div class="field">
+                <label for="a-pass">Mật khẩu ban đầu</label>
+                <input id="a-pass" name="Password" type="password" required minlength="8" maxlength="100" autocomplete="new-password" />
+                <span class="field__error">@Err("Password")</span>
+            </div>
+        }
+
+        <div class="field">
+            <label for="a-role">Vai trò</label>
+            <select id="a-role" name="Role">
+                @foreach (var role in Enum.GetValues<Role>())
+                {
+                    <option value="@role" selected="@((form?.Role ?? Role.DocGia) == role)">@DisplayText.RoleName(role)</option>
+                }
+            </select>
+            <span class="field__error">@Err("Role")</span>
+        </div>
+        <div class="field">
+            <label for="a-rtype">Loại độc giả (chỉ áp dụng cho vai trò Độc giả)</label>
+            <select id="a-rtype" name="ReaderType">
+                <option value="SinhVien" selected="@((form?.ReaderType ?? ReaderType.SinhVien) == ReaderType.SinhVien)">Sinh viên</option>
+                <option value="GiangVien" selected="@(form?.ReaderType == ReaderType.GiangVien)">Giảng viên</option>
+            </select>
+            <span class="field__error">@Err("ReaderType")</span>
+        </div>
+        <div class="field">
+            <label for="a-status">Trạng thái</label>
+            <select id="a-status" name="Status">
+                @foreach (var status in statuses)
+                {
+                    <option value="@status" selected="@((form?.Status ?? AccountStatus.HoatDong) == status)">@DisplayText.AccountStatusName(status)</option>
+                }
+            </select>
+            <span class="field__error">@Err("Status")</span>
+        </div>
+
+        <div class="dialog__actions">
+            <button type="submit" class="btn btn--primary">@(isEdit ? "Lưu thay đổi" : "Tạo tài khoản")</button>
+            <button type="button" class="btn btn--outline-muted" data-close-dialog>Hủy</button>
+        </div>
+    </form>
+</dialog>

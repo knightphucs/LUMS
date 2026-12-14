@@ -1,0 +1,125 @@
+@model AccountsViewModel
+@{
+    ViewData["Title"] = "Quản lý tài khoản";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+    var hasFilter = Model.Role is not null || Model.Status is not null;
+    var currentPage = Model.Result.Page;
+}
+
+@* FR-03-01: Admin tạo / sửa / khóa / mở khóa / duyệt tài khoản. Là đích điều hướng của thẻ "Tổng tài khoản",
+   bảng "Quản lý tài khoản" và danh sách RBAC ở Dashboard (?role=..., ?edit=id, ?create=true). *@
+@if (!string.IsNullOrEmpty(flash))
+{
+    <div class="alert alert--ok" role="status">@flash</div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
+
+<div class="toolbar">
+    <h2 class="panel__title panel__title--lg">Quản lý tài khoản <span class="muted small">(@Model.Result.TotalCount tài khoản)</span></h2>
+    <span class="toolbar__spacer"></span>
+    <a class="btn btn--primary" asp-action="Accounts" asp-route-create="true" asp-route-role="@Model.Role" asp-route-status="@Model.Status">+ Tạo tài khoản</a>
+</div>
+
+<form method="get" asp-action="Accounts" class="toolbar" role="search">
+    <label class="toolbar__label" for="acc-role">Vai trò</label>
+    <select id="acc-role" name="role" class="toolbar__select">
+        <option value="">Tất cả</option>
+        @foreach (var role in Enum.GetValues<Role>())
+        {
+            <option value="@role" selected="@(role == Model.Role)">@DisplayText.RoleName(role)</option>
+        }
+    </select>
+
+    <label class="toolbar__label" for="acc-status">Trạng thái</label>
+    <select id="acc-status" name="status" class="toolbar__select">
+        <option value="">Tất cả</option>
+        @foreach (var status in Enum.GetValues<AccountStatus>())
+        {
+            <option value="@status" selected="@(status == Model.Status)">@DisplayText.AccountStatusName(status)</option>
+        }
+    </select>
+
+    <button type="submit" class="btn btn--outline-muted">Lọc</button>
+    @if (hasFilter)
+    {
+        <a class="btn btn--outline-muted" asp-action="Accounts">Xóa lọc</a>
+    }
+</form>
+
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Mã</th>
+                <th>Họ tên</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var a in Model.Result.Items)
+            {
+                var self = a.Id == Model.CurrentAccountId;
+                <tr>
+                    <td class="nowrap">@a.Code</td>
+                    <td>@a.FullName</td>
+                    <td>@a.Email</td>
+                    <td><span class="badge @DisplayText.RoleBadge(a.Role)">@DisplayText.RoleName(a.Role)</span></td>
+                    <td><span class="badge @DisplayText.AccountStatusBadge(a.Status)">@DisplayText.AccountStatusName(a.Status)</span></td>
+                    <td class="row-actions">
+                        <a class="btn btn--outline-muted btn--sm"
+                           asp-action="Accounts" asp-route-edit="@a.Id"
+                           asp-route-role="@Model.Role" asp-route-status="@Model.Status"
+                           asp-route-pageNumber="@(currentPage > 1 ? currentPage : (int?)null)">Sửa</a>
+
+                        @if (a.Status == AccountStatus.ChoXacNhan)
+                        {
+                            <form method="post" asp-action="ApproveAccount" class="inline-form">
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <input type="hidden" name="fRole" value="@Model.Role" />
+                                <input type="hidden" name="fStatus" value="@Model.Status" />
+                                <input type="hidden" name="fPage" value="@currentPage" />
+                                <button type="submit" class="btn btn--outline btn--sm">Duyệt</button>
+                            </form>
+                        }
+                        else if (a.Status == AccountStatus.HoatDong && !self)
+                        {
+                            <form method="post" asp-action="LockAccount" class="inline-form"
+                                  data-confirm="Khóa tài khoản @a.FullName? Người này sẽ không đăng nhập được nữa.">
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <input type="hidden" name="fRole" value="@Model.Role" />
+                                <input type="hidden" name="fStatus" value="@Model.Status" />
+                                <input type="hidden" name="fPage" value="@currentPage" />
+                                <button type="submit" class="btn btn--outline-danger btn--sm">Khóa</button>
+                            </form>
+                        }
+                        else if (a.Status == AccountStatus.Khoa)
+                        {
+                            <form method="post" asp-action="UnlockAccount" class="inline-form">
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <input type="hidden" name="fRole" value="@Model.Role" />
+                                <input type="hidden" name="fStatus" value="@Model.Status" />
+                                <input type="hidden" name="fPage" value="@currentPage" />
+                                <button type="submit" class="btn btn--outline btn--sm">Mở khóa</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="muted center">Không có tài khoản phù hợp.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<partial name="_Pager" model="Model.Pager" />
+
+<partial name="_AccountDialog" model="Model" />
