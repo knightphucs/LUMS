@@ -109,14 +109,24 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 .brand { font-size: 16px; font-weight: 700; color: var(--c-primary); white-space: nowrap; }
 .brand:hover { text-decoration: none; }
 
-.topbar__title { font-size: 16px; font-weight: 600; white-space: nowrap; }
+/* Tiêu đề dài (vd. "Quầy Thủ thư - Xử lý Mượn / Trả") phải co trước bằng "…", không được ép menu co lại. */
+.topbar__title { font-size: 16px; font-weight: 600; white-space: nowrap; flex: 0 100 auto; min-width: 80px; overflow: hidden; text-overflow: ellipsis; }
 
-.topnav { display: flex; gap: var(--s3); flex: 1; }
-.topnav a { color: var(--c-muted); padding: 6px 0; border-bottom: 2px solid transparent; }
+/* Menu giữ nguyên một hàng: link không xuống dòng; nếu vẫn chật thì cuộn ngang thay vì bóp chữ. */
+.topnav { display: flex; gap: var(--s3); flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topnav::-webkit-scrollbar { display: none; }
+.topnav a { color: var(--c-muted); padding: 6px 0; border-bottom: 2px solid transparent; white-space: nowrap; flex: 0 0 auto; }
 .topnav a:hover { color: var(--c-text); text-decoration: none; }
 .topnav a.is-active { color: var(--c-text); font-weight: 600; border-bottom-color: var(--c-primary); }
 
-.topbar__actions { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.topbar__actions { margin-left: auto; display: flex; align-items: center; gap: var(--s2); flex-shrink: 0; }
+
+/* Màn hình vừa (laptop nhỏ, cửa sổ thu hẹp): thu gọn khoảng cách để menu Admin (8 mục) vẫn nằm đủ một hàng. */
+@media (max-width: 1200px) {
+    .topbar__inner { gap: var(--s2); }
+    .topnav { gap: var(--s2); }
+    .topnav a { font-size: 13px; }
+}
 
 .icon-btn {
     display: inline-grid; place-items: center;
@@ -339,6 +349,7 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .pager a:hover { background: var(--c-bg); text-decoration: none; color: var(--c-text); }
 .pager .is-current { background: var(--c-primary); color: #fff; font-weight: 600; }
 .pager .is-disabled { opacity: .4; }
+.pager .pager__gap { min-width: 20px; }
 
 .breadcrumb { display: flex; gap: var(--s1); font-size: 11px; color: var(--c-muted); margin-bottom: var(--s2); flex-wrap: wrap; }
 .breadcrumb a { color: var(--c-muted); }
