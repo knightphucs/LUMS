@@ -21,7 +21,7 @@
     <vc:book-filters category="@Model.Category" status="@Model.Status" staff="true" />
 
     <span class="toolbar__spacer"></span>
-    <button type="button" class="btn btn--outline-muted" data-toast="Xuất Excel (UC-02-05) chưa nằm trong phạm vi bản demo.">Xuất Excel</button>
+    <a class="btn btn--outline-muted" asp-action="ExportBooks" asp-route-keyword="@Model.Keyword" asp-route-category="@Model.Category" asp-route-status="@Model.Status">Xuất Excel</a>
     <button type="button" class="btn btn--primary" data-create-book>+ Thêm sách mới</button>
 </form>
 

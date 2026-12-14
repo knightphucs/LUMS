@@ -31,6 +31,19 @@
                 <input asp-for="Policy.FinePerDay" type="number" min="500" max="1000000" step="500" inputmode="numeric" />
                 <span class="field__error" asp-validation-for="Policy.FinePerDay"></span>
             </div>
+
+            @* FR-02-04: phí mặc định khi lập phiếu Hỏng/Mất (Thủ thư được chỉnh khi lập phiếu). *@
+            <div class="field">
+                <label asp-for="Policy.DamageFee"></label>
+                <input asp-for="Policy.DamageFee" type="number" min="1000" max="10000000" step="1000" inputmode="numeric" />
+                <span class="field__error" asp-validation-for="Policy.DamageFee"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Policy.LossFee"></label>
+                <input asp-for="Policy.LossFee" type="number" min="1000" max="10000000" step="1000" inputmode="numeric" />
+                <span class="field__error" asp-validation-for="Policy.LossFee"></span>
+            </div>
         </div>
 
         <button type="submit" class="btn btn--primary">Lưu cấu hình</button>

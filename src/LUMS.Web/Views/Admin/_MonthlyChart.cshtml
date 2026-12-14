@@ -2,14 +2,21 @@
 
 <section class="panel" aria-labelledby="chart-title">
     <h2 id="chart-title" class="panel__title">Biểu đồ mượn theo tháng</h2>
-    <div class="chart" role="img" aria-label="Biểu đồ cột số lượt mượn theo tháng">
+    @* FR-03-03: không có dữ liệu trong kỳ báo cáo → vẫn vẽ biểu đồ (cột trống) kèm ghi chú. *@
+    @if (Model.Data.MonthlyLoans.All(m => m.Count == 0))
+    {
+        <p class="muted" role="status">Chưa có lượt mượn nào trong @Model.Data.MonthlyLoans.Count tháng gần nhất.</p>
+    }
+    @* Mỗi cột là liên kết tới danh sách khoản mượn của đúng tháng đó. *@
+    <div class="chart" aria-label="Biểu đồ cột số lượt mượn theo tháng">
         @foreach (var m in Model.Data.MonthlyLoans)
         {
-            <div class="chart__col">
+            <a class="chart__col" asp-controller="Staff" asp-action="Loans" asp-route-year="@m.Year" asp-route-month="@m.Month"
+               title="Xem @m.Count lượt mượn tháng @($"{m.Month:00}/{m.Year}")">
                 <span class="chart__value">@m.Count</span>
                 <div class="chart__bar" style="height:@(Model.BarPercent(m))%"></div>
                 <span class="chart__label">@($"{m.Month:00}/{m.Year % 100:00}")</span>
-            </div>
+            </a>
         }
     </div>
 </section>

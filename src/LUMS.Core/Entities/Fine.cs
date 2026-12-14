@@ -25,4 +25,7 @@ public class Fine
     public string? Note { get; set; }
     public DateTime HandledAt { get; set; }
     public PaymentStatus PaymentStatus { get; set; }
+
+    /// <summary>Thời điểm Thủ thư đánh dấu đã thu tiền (FR-02-04); null khi chưa thanh toán hoặc dữ liệu cũ.</summary>
+    public DateTime? PaidAt { get; set; }
 }

@@ -92,6 +92,35 @@ public static class DisplayText
         _ => Neutral
     };
 
+    /// <summary>Nhãn trạng thái khoản mượn: đã trả / quá hạn (theo số ngày trễ tính từ hôm nay) / đang mượn.</summary>
+    public static string LoanStateName(LoanStatus status, int overdueDays) =>
+        status == LoanStatus.DaTra ? "Đã trả" : overdueDays > 0 ? $"Quá hạn {overdueDays} ngày" : "Đang mượn";
+
+    public static string LoanStateBadge(LoanStatus status, int overdueDays) =>
+        status == LoanStatus.DaTra ? Ok : overdueDays > 0 ? Danger : Warn;
+
+    public static string LoanListStatusName(LoanListStatus status) => status switch
+    {
+        LoanListStatus.DangMuon => "Đang mượn (chưa trả)",
+        LoanListStatus.QuaHan => "Quá hạn chưa trả",
+        LoanListStatus.DaTra => "Đã trả",
+        _ => "Tất cả"
+    };
+
+    public static string FineTypeName(FineType type) => type switch
+    {
+        FineType.TreHan => "Trễ hạn",
+        FineType.Hong => "Hỏng",
+        FineType.Mat => "Mất",
+        _ => type.ToString()
+    };
+
+    public static string PaymentStatusName(PaymentStatus status) =>
+        status == PaymentStatus.DaThanhToan ? "Đã thanh toán" : "Chưa thanh toán";
+
+    public static string PaymentStatusBadge(PaymentStatus status) =>
+        status == PaymentStatus.DaThanhToan ? Ok : Danger;
+
     public static string Money(decimal amount) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N0}", amount).Replace(',', '.') + "đ";
 

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using LUMS.Core.Dtos;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
@@ -11,31 +10,49 @@ using Microsoft.AspNetCore.Mvc;
 namespace LUMS.Web.Controllers;
 
 [Authorize(Roles = AppRoles.Staff)]
+[ApiExplorerSettings(IgnoreApi = true)] // controller giao diện (View) — API của Thủ thư nằm ở Controllers/Api, không đưa vào Swagger
 public class StaffController : Controller
 {
     private const int BooksPageSize = 10;
+    private const int LoansPageSize = 15;
 
     // Khoá ViewData mà _BookDialog.cshtml đọc để mở lại hộp thoại với dữ liệu đã nhập.
     public const string BookFormKey = "BookForm";
     public const string BookFormIdKey = "BookFormId";
     public const string MergeSuggestionKey = "MergeSuggestion";
 
-    // Khoá TempData: biên lai (JSON) của giao dịch vừa xác nhận ở quầy Mượn/Trả.
-    private const string ReceiptKey = "CirculationReceipt";
-
     private readonly IBookService _books;
     private readonly ILoanService _loans;
+    private readonly IFineService _fines;
+    private readonly IReservationService _reservations;
 
-    public StaffController(IBookService books, ILoanService loans)
+    public StaffController(IBookService books, ILoanService loans, IFineService fines, IReservationService reservations)
     {
         _books = books;
         _loans = loans;
+        _fines = fines;
+        _reservations = reservations;
     }
 
     // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
     [HttpGet]
-    public async Task<IActionResult> Circulation(string? readerCode, CancellationToken ct) =>
-        View(await BuildCirculationModelAsync(readerCode, new List<string>(), null, null, false, ct));
+    public async Task<IActionResult> Circulation(string? readerCode, Guid? receiptId, CancellationToken ct) =>
+        View(await BuildCirculationModelAsync(readerCode, new List<string>(), null, null, false, ct,
+            receipt: CirculationReceiptStore.Find(TempData, receiptId, User.GetAccountId())));
+
+    // FR-02-05: tải biên lai của đúng giao dịch được chọn ở quầy.
+    [HttpGet]
+    public IActionResult PrintCirculationReceipt(Guid? receiptId)
+    {
+        var receipt = CirculationReceiptStore.Find(TempData, receiptId, User.GetAccountId());
+        if (receipt is null)
+        {
+            TempData["Error"] = CirculationReceiptStore.MissingMessage;
+            return RedirectToAction(nameof(Circulation));
+        }
+
+        return File(ReceiptPdf.Render(receipt), ReceiptPdf.ContentType, ReceiptPdf.FileName(receipt));
+    }
 
     /// <summary>
     /// POST /Staff/Circulation — mọi thao tác trên màn hình quầy, danh sách bản sao gửi kèm qua các ô ẩn copyIds:
@@ -87,14 +104,13 @@ public class StaffController : Controller
             try
             {
                 var result = await _loans.ProcessCirculationAsync(readerCode, cart, User.GetAccountId(), ct);
-                var receipt = BuildReceipt(result);
-                TempData[ReceiptKey] = JsonSerializer.Serialize(receipt);
+                var receipt = CirculationReceiptStore.Save(TempData, result, User);
                 var parts = new List<string>();
                 if (result.CheckOuts.Count > 0) parts.Add($"{result.CheckOuts.Count} mượn");
                 if (result.CheckIns.Count > 0) parts.Add($"{result.CheckIns.Count} trả");
                 TempData["Flash"] = $"Đã xử lý {receipt.Lines.Count} giao dịch ({string.Join(", ", parts)}).";
                 // PRG: F5 không xử lý lại; giữ Độc giả trên màn hình để phục vụ tiếp.
-                return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader?.Code });
+                return RedirectToAction(nameof(Circulation), new { readerCode = result.Reader?.Code, receiptId = receipt.Id });
             }
             catch (NotImplementedException)
             {
@@ -117,6 +133,7 @@ public class StaffController : Controller
         CancellationToken ct)
     {
         CheckInResult? checkInResult = null;
+        CirculationReceipt? receipt = null;
         string? error = null;
         string? scan = copyId?.Trim();
 
@@ -126,6 +143,8 @@ public class StaffController : Controller
                 scan ?? string.Empty,
                 User.GetAccountId(),
                 ct);
+            receipt = CirculationReceiptStore.Save(TempData,
+                new CirculationResultDto(null, Array.Empty<CheckOutResult>(), new[] { checkInResult }), User);
         }
         catch (Exception ex) when (ex is DomainException or NotFoundException)
         {
@@ -139,15 +158,99 @@ public class StaffController : Controller
             error is null ? null : scan,
             false,
             ct,
-            checkInResult);
+            checkInResult,
+            receipt);
 
         return View(nameof(Circulation), model);
+    }
+
+    // ===================== Danh sách khoản mượn (đích điều hướng từ Dashboard) =====================
+
+    // GET /Staff/Loans?status=&keyword=&year=&month=&pageNumber=
+    [HttpGet]
+    public async Task<IActionResult> Loans(
+        LoanListStatus status, string? keyword, int? year, int? month, int pageNumber = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var result = await _loans.SearchLoansAsync(new LoanListCriteria
+            {
+                Status = status,
+                Keyword = keyword,
+                Year = year,
+                Month = month,
+                Page = pageNumber,
+                PageSize = LoansPageSize
+            }, ct);
+
+            return View(new LoansViewModel
+            {
+                Status = status,
+                Keyword = keyword?.Trim(),
+                Year = year,
+                Month = month,
+                Result = result,
+                Pager = new PagerViewModel(
+                    result.Page,
+                    result.TotalPages,
+                    "/Staff/Loans",
+                    new Dictionary<string, object?>
+                    {
+                        ["status"] = status == LoanListStatus.TatCa ? null : status.ToString(),
+                        ["keyword"] = keyword,
+                        ["year"] = year,
+                        ["month"] = month
+                    })
+            });
+        }
+        catch (DomainException ex)
+        {
+            // Bộ lọc gõ tay trên URL không hợp lệ (vd tháng 13): quay về danh sách không lọc.
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Loans));
+        }
+    }
+
+    // POST /Staff/ExpireHolds — giải phóng các lượt giữ chỗ đã quá hạn nhận sách (FR-01-05).
+    [HttpPost]
+    public async Task<IActionResult> ExpireHolds(CancellationToken ct)
+    {
+        var count = await _reservations.ExpireOverdueHoldsAsync(ct);
+        TempData["Flash"] = count == 0
+            ? "Không có lượt giữ chỗ nào quá hạn."
+            : $"Đã hết hạn {count} lượt giữ chỗ quá hạn; bản sao được trả về kệ hoặc chuyển cho người đặt kế tiếp.";
+        return RedirectToAction(nameof(Loans));
     }
 
     // GET /Staff/Books?keyword=&category=&status=&pageNumber=
     public async Task<IActionResult> Books(
         string? keyword, string? category, string? status, int pageNumber = 1, CancellationToken ct = default) =>
         View(await BuildBooksModelAsync(keyword, category, status, pageNumber, ct));
+
+    // GET /Staff/ExportBooks?keyword=&category=&status=  (FR-02-05) — tải Excel kiểm kê theo đúng bộ lọc đang áp dụng.
+    // Service nhận qua [FromServices] để không đổi constructor.
+    [HttpGet]
+    public async Task<IActionResult> ExportBooks(
+        string? keyword, string? category, string? status,
+        [FromServices] IInventoryExportService export, CancellationToken ct)
+    {
+        try
+        {
+            var file = await export.ExportBooksAsync(new BookSearchCriteria
+            {
+                Keyword = keyword,
+                Category = category,
+                InStock = BookSearchViewModel.ToInStock(status)
+            }, ct);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (DomainException ex)
+        {
+            // Không có dữ liệu trong phạm vi chọn → báo "không có gì để xuất" và giữ nguyên bộ lọc.
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Books), new { keyword, category, status });
+        }
+    }
 
     // POST /Staff/CreateBook  (FR-02-03) — form gửi các trường của CreateBookRequest.
     [HttpPost]
@@ -265,7 +368,8 @@ public class StaffController : Controller
     string? scan,
     bool showLoans,
     CancellationToken ct,
-    CheckInResult? checkInResult = null)
+    CheckInResult? checkInResult = null,
+    CirculationReceipt? receipt = null)
     {
         CirculationPreviewDto preview;
         try
@@ -291,12 +395,6 @@ public class StaffController : Controller
             }
         }
 
-        CirculationReceipt? receipt = null;
-        if (TempData[ReceiptKey] is string json)
-        {
-            receipt = JsonSerializer.Deserialize<CirculationReceipt>(json);
-        }
-
         return new CirculationViewModel
         {
             ReaderCode = readerCode?.Trim(),
@@ -310,17 +408,6 @@ public class StaffController : Controller
             Receipt = receipt,
             Stats = await _loans.GetCirculationStatsAsync(ct)
         };
-    }
-
-    private CirculationReceipt BuildReceipt(CirculationResultDto result)
-    {
-        var lines = result.CheckIns
-            .Select(i => new CirculationReceiptLine(i.CopyId, i.BookTitle, CirculationItemType.Tra, i.ReturnedDate, i.FineAmount))
-            .Concat(result.CheckOuts
-                .Select(o => new CirculationReceiptLine(o.CopyId, o.BookTitle, CirculationItemType.Muon, o.DueDate, 0m)))
-            .ToList();
-        return new CirculationReceipt(
-            DateTime.Now, User.GetFullName(), result.Reader?.FullName, result.Reader?.Code, lines);
     }
 
     private async Task<BookSearchViewModel> BuildBooksModelAsync(
@@ -353,4 +440,106 @@ public class StaffController : Controller
                 })
         };
     }
+
+    // ===================== Phạt & Hỏng/Mất (FR-02-04, Wireframe 07) =====================
+
+    // GET /Staff/Fines?copyId=&readerCode=&all=
+    [HttpGet]
+    public async Task<IActionResult> Fines(string? copyId, string? readerCode, bool all, CancellationToken ct)
+    {
+        IncidentPreviewDto? preview = null;
+        string? error = null;
+        if (!string.IsNullOrWhiteSpace(copyId))
+        {
+            try
+            {
+                preview = await _fines.GetIncidentPreviewAsync(copyId, ct);
+            }
+            catch (Exception ex) when (ex is DomainException or NotFoundException)
+            {
+                error = ex.Message;
+            }
+        }
+
+        return View(await BuildFinesModelAsync(copyId, preview, error, null, readerCode, all, ct));
+    }
+
+    // POST /Staff/RecordIncident — lập phiếu Hỏng/Mất cho bản sao đang được mượn.
+    [HttpPost]
+    public async Task<IActionResult> RecordIncident(RecordIncidentRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var r = await _fines.RecordIncidentAsync(request, User.GetAccountId(), ct);
+            var extra = r.OverdueFine > 0 ? $" và phạt trễ hạn {DisplayText.Money(r.OverdueFine)}" : string.Empty;
+            TempData["Flash"] =
+                $"Đã lập phiếu phạt #{r.FineId} ({DisplayText.FineTypeName(r.Type)}) {DisplayText.Money(r.Amount)}{extra} " +
+                $"cho Độc giả {r.ReaderName} ({r.ReaderCode}); bản sao {r.CopyId} chuyển \"{DisplayText.CopyStatusName(r.NewCopyStatus)}\".";
+
+            // Hiện ngay các phiếu chưa thanh toán của Độc giả để thu tiền tại quầy.
+            return RedirectToAction(nameof(Fines), new { readerCode = r.ReaderCode });
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            // Hiện lại form với số tiền / ghi chú đã nhập.
+            IncidentPreviewDto? preview = null;
+            try
+            {
+                preview = await _fines.GetIncidentPreviewAsync(request.CopyId, ct);
+            }
+            catch (Exception lookup) when (lookup is DomainException or NotFoundException)
+            {
+                // Bản sao không còn hợp lệ: chỉ hiện thông báo lỗi.
+            }
+
+            return View(nameof(Fines),
+                await BuildFinesModelAsync(request.CopyId, preview, ex.Message, request, null, false, ct));
+        }
+    }
+
+    // POST /Staff/PayFine — đánh dấu đã thu tiền một phiếu phạt.
+    [HttpPost]
+    public async Task<IActionResult> PayFine(int id, string? readerCode, bool all, CancellationToken ct)
+    {
+        try
+        {
+            await _fines.MarkPaidAsync(id, User.GetAccountId(), ct);
+            TempData["Flash"] = $"Đã thu tiền phiếu phạt #{id}.";
+            TempData["PaidFineId"] = id;
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Fines), new { readerCode, all = all ? true : (bool?)null });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PrintFineReceipt(int id, string? readerCode, bool all, CancellationToken ct)
+    {
+        try
+        {
+            var fine = await _fines.GetPaidFineAsync(id, ct);
+            return File(ReceiptPdf.Render(fine), ReceiptPdf.ContentType, ReceiptPdf.FileName(fine));
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Fines), new { readerCode, all = all ? true : (bool?)null });
+        }
+    }
+
+    private async Task<FinesViewModel> BuildFinesModelAsync(
+        string? copyId, IncidentPreviewDto? preview, string? error, RecordIncidentRequest? incident,
+        string? readerCode, bool all, CancellationToken ct) => new()
+    {
+        CopyId = copyId?.Trim(),
+        Preview = preview,
+        IncidentError = error,
+        Incident = incident,
+        ReaderCode = readerCode?.Trim(),
+        ShowAll = all,
+        Fines = await _fines.GetFinesAsync(readerCode, unpaidOnly: !all, ct)
+    };
 }

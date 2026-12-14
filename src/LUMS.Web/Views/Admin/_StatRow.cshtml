@@ -1,20 +1,25 @@
 @model AdminDashboardDto
 
+@* Mỗi thẻ là một liên kết tới trang chi tiết tương ứng (yêu cầu của giảng viên: bấm vào thẻ/biểu đồ/bảng thì chuyển trang). *@
 <section class="stat-row" aria-label="Chỉ số tổng quan">
-    <div class="stat">
+    <a class="stat stat--link" asp-controller="Staff" asp-action="Loans" asp-route-status="@LoanListStatus.DangMuon">
         <div class="stat__label">Tổng sách đang mượn</div>
         <div class="stat__value">@Model.ActiveLoans.ToString("N0")</div>
-    </div>
-    <div class="stat">
+        <span class="stat__hint">Xem danh sách &rarr;</span>
+    </a>
+    <a class="stat stat--link" asp-controller="Staff" asp-action="Loans" asp-route-status="@LoanListStatus.QuaHan">
         <div class="stat__label">Sách quá hạn chưa trả</div>
         <div class="stat__value text-danger">@Model.OverdueLoans.ToString("N0")</div>
-    </div>
-    <div class="stat">
+        <span class="stat__hint">Xem danh sách &rarr;</span>
+    </a>
+    <a class="stat stat--link" asp-controller="Staff" asp-action="Fines" asp-route-all="true">
         <div class="stat__label">Tổng tiền phạt đã thu (tháng)</div>
         <div class="stat__value text-ok">@DisplayText.Money(Model.FinesCollectedThisMonth)</div>
-    </div>
-    <div class="stat">
+        <span class="stat__hint">Xem khoản phạt &rarr;</span>
+    </a>
+    <a class="stat stat--link" asp-controller="Admin" asp-action="Accounts">
         <div class="stat__label">Tổng tài khoản hệ thống</div>
         <div class="stat__value">@Model.TotalAccounts.ToString("N0")</div>
-    </div>
+        <span class="stat__hint">Quản lý tài khoản &rarr;</span>
+    </a>
 </section>

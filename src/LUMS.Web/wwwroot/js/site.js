@@ -114,6 +114,12 @@
     document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
         btn.addEventListener('click', function () { btn.closest('dialog').close(); });
     });
+    // Form cần xác nhận trước khi gửi (vd hủy đặt trước — FR-01-05).
+    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!window.confirm(form.getAttribute('data-confirm'))) { e.preventDefault(); }
+        });
+    });
     document.querySelectorAll('form[data-toast-on-submit]').forEach(function (form) {
         form.addEventListener('submit', function () { toast(form.getAttribute('data-toast-on-submit')); });
     });
@@ -214,8 +220,27 @@
         });
     });
 
-    document.querySelectorAll('[data-print]').forEach(function (button) {
-        button.addEventListener('click', function () { window.print(); });
+    // Phạt & Hỏng/Mất (FR-02-04): đổi loại sự cố → điền phí mặc định theo Quy định,
+    // trừ khi Thủ thư đã tự sửa số tiền (khác phí mặc định của loại đang chọn).
+    document.querySelectorAll('form[data-incident-form]').forEach(function (form) {
+        var amount = form.querySelector('[data-incident-amount]');
+        var fees = { Hong: form.getAttribute('data-damage-fee'), Mat: form.getAttribute('data-loss-fee') };
+        var current = form.querySelector('input[name="Type"]:checked');
+        var lastDefault = current ? fees[current.value] : null;
+        form.querySelectorAll('input[name="Type"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                if (amount.value === '' || amount.value === lastDefault) { amount.value = fees[radio.value]; }
+                lastDefault = fees[radio.value];
+            });
+        });
+    });
+
+    // Dòng bảng có data-href: bấm vào bất kỳ chỗ nào của dòng đều chuyển trang (Dashboard → trang chi tiết).
+    // Liên kết/nút bên trong dòng vẫn tự xử lý, không bị chặn.
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('tr[data-href]');
+        if (!row || e.target.closest('a, button, input, select, textarea, label')) { return; }
+        window.location.href = row.getAttribute('data-href');
     });
 
     // Server trả lại trang kèm lỗi / gợi ý gộp → tự mở lại hộp thoại tương ứng.

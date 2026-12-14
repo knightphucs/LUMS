@@ -1,4 +1,5 @@
 using LUMS.Core.Dtos;
+using LUMS.Core.Enums;
 using LUMS.Core.Exceptions;
 using LUMS.Core.Interfaces.Services;
 using LUMS.Web.Models;
@@ -11,13 +12,21 @@ namespace LUMS.Web.Controllers;
 [Authorize(Roles = AppRoles.Admin)]
 public class AdminController : Controller
 {
+    private const int AccountsPageSize = 10;
+    private const int SystemLogPageSize = 20;
+
     private readonly IDashboardService _dashboard;
     private readonly IPolicyService _policies;
+    private readonly IAccountService _accounts;
+    private readonly ISystemLogService _systemLog;
 
-    public AdminController(IDashboardService dashboard, IPolicyService policies)
+    public AdminController(
+        IDashboardService dashboard, IPolicyService policies, IAccountService accounts, ISystemLogService systemLog)
     {
         _dashboard = dashboard;
         _policies = policies;
+        _accounts = accounts;
+        _systemLog = systemLog;
     }
 
     // GET /Admin/Dashboard
@@ -32,7 +41,9 @@ public class AdminController : Controller
                 MaxLoanDays = data.Policy.MaxLoanDays,
                 MaxBooksPerReader = data.Policy.MaxBooksPerReader,
                 MaxReservations = data.Policy.MaxReservations,
-                FinePerDay = data.Policy.FinePerDay
+                FinePerDay = data.Policy.FinePerDay,
+                DamageFee = data.Policy.DamageFee,
+                LossFee = data.Policy.LossFee
             }
         };
         return View(model);
@@ -53,7 +64,9 @@ public class AdminController : Controller
                         policy.MaxLoanDays!.Value,
                         policy.MaxBooksPerReader!.Value,
                         policy.MaxReservations!.Value,
-                        policy.FinePerDay!.Value),
+                        policy.FinePerDay!.Value,
+                        policy.DamageFee!.Value,
+                        policy.LossFee!.Value),
                     User.GetAccountId(),
                     ct);
 
@@ -83,4 +96,225 @@ public class AdminController : Controller
 
         return View(nameof(Dashboard), model);
     }
+
+    // ===================== Quản lý tài khoản (FR-03-01, Wireframe 08) =====================
+
+    // GET /Admin/Accounts?role=&status=&pageNumber=&edit={id}&create=true
+    // edit / create mở sẵn hộp thoại Sửa / Tạo mới — Dashboard dùng để dẫn từ dòng tài khoản và nút "+ Tạo mới".
+    [HttpGet]
+    public async Task<IActionResult> Accounts(
+        Role? role, AccountStatus? status, int? edit, bool create, int pageNumber = 1, CancellationToken ct = default)
+    {
+        UpdateAccountRequest? form = null;
+        int? editId = null;
+        AccountStatus? editStatus = null;
+
+        if (edit is { } id)
+        {
+            try
+            {
+                var account = await _accounts.GetAsync(id, ct);
+                form = ToForm(account);
+                editId = account.Id;
+                editStatus = account.Status;
+            }
+            catch (NotFoundException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+        }
+        else if (create)
+        {
+            form = new CreateAccountRequest { Role = Role.DocGia, ReaderType = ReaderType.SinhVien };
+        }
+
+        return await AccountsViewAsync(role, status, pageNumber, form, editId, editStatus, ct);
+    }
+
+    // POST /Admin/CreateAccount
+    [HttpPost]
+    public async Task<IActionResult> CreateAccount(
+        CreateAccountRequest request, Role? fRole, AccountStatus? fStatus, int fPage = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var created = await _accounts.CreateAsync(request, User.GetAccountId(), ct);
+            TempData["Flash"] = $"Đã tạo tài khoản {created.FullName} ({created.Code}).";
+            return RedirectToAccounts(fRole, fStatus, fPage);
+        }
+        catch (AccountValidationException ex)
+        {
+            AddFormErrors(ex);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException or ForbiddenException)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        }
+
+        // Hiện lại hộp thoại với dữ liệu đã nhập, kèm lỗi dưới từng ô.
+        return await AccountsViewAsync(fRole, fStatus, fPage, request, null, null, ct);
+    }
+
+    // POST /Admin/UpdateAccount
+    [HttpPost]
+    public async Task<IActionResult> UpdateAccount(
+        int id, UpdateAccountRequest request, Role? fRole, AccountStatus? fStatus, int fPage = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var updated = await _accounts.UpdateAsync(id, request, User.GetAccountId(), ct);
+            TempData["Flash"] = $"Đã cập nhật tài khoản {updated.FullName} ({updated.Code}).";
+            return RedirectToAccounts(fRole, fStatus, fPage);
+        }
+        catch (AccountValidationException ex)
+        {
+            AddFormErrors(ex);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException or ForbiddenException)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        }
+
+        AccountStatus? currentStatus = null;
+        try
+        {
+            currentStatus = (await _accounts.GetAsync(id, ct)).Status;
+        }
+        catch (NotFoundException)
+        {
+            // Tài khoản không còn: hộp thoại vẫn hiện lỗi đã có.
+        }
+
+        return await AccountsViewAsync(fRole, fStatus, fPage, request, id, currentStatus, ct);
+    }
+
+    // POST /Admin/LockAccount | UnlockAccount | ApproveAccount
+    [HttpPost]
+    public Task<IActionResult> LockAccount(
+        int id, Role? fRole, AccountStatus? fStatus, int fPage = 1, CancellationToken ct = default) =>
+        ChangeAccountAsync(
+            () => _accounts.LockAsync(id, User.GetAccountId(), ct), "Đã khóa", fRole, fStatus, fPage);
+
+    [HttpPost]
+    public Task<IActionResult> UnlockAccount(
+        int id, Role? fRole, AccountStatus? fStatus, int fPage = 1, CancellationToken ct = default) =>
+        ChangeAccountAsync(
+            () => _accounts.UnlockAsync(id, User.GetAccountId(), ct), "Đã mở khóa", fRole, fStatus, fPage);
+
+    [HttpPost]
+    public Task<IActionResult> ApproveAccount(
+        int id, Role? fRole, AccountStatus? fStatus, int fPage = 1, CancellationToken ct = default) =>
+        ChangeAccountAsync(
+            () => _accounts.ApproveAsync(id, User.GetAccountId(), ct), "Đã duyệt", fRole, fStatus, fPage);
+
+    // ===================== Nhật ký hệ thống (FR-03-04) =====================
+
+    // GET /Admin/SystemLog?from=&to=&keyword=&pageNumber=
+    [HttpGet]
+    public async Task<IActionResult> SystemLog(
+        DateOnly? from, DateOnly? to, string? keyword, int pageNumber = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var result = await _systemLog.SearchAsync(new SystemLogCriteria
+            {
+                From = from,
+                To = to,
+                Keyword = keyword,
+                Page = pageNumber,
+                PageSize = SystemLogPageSize
+            }, ct);
+
+            return View(new SystemLogViewModel
+            {
+                From = from,
+                To = to,
+                Keyword = keyword?.Trim(),
+                Result = result,
+                Pager = new PagerViewModel(
+                    result.Page,
+                    result.TotalPages,
+                    "/Admin/SystemLog",
+                    new Dictionary<string, object?>
+                    {
+                        ["from"] = from?.ToString("yyyy-MM-dd"),
+                        ["to"] = to?.ToString("yyyy-MM-dd"),
+                        ["keyword"] = keyword
+                    })
+            });
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(SystemLog));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    private async Task<IActionResult> ChangeAccountAsync(
+        Func<Task<ManagedAccountDto>> action, string done, Role? fRole, AccountStatus? fStatus, int fPage)
+    {
+        try
+        {
+            var account = await action();
+            TempData["Flash"] = $"{done} tài khoản {account.FullName} ({account.Code}).";
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException or ForbiddenException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAccounts(fRole, fStatus, fPage);
+    }
+
+    private RedirectToActionResult RedirectToAccounts(Role? role, AccountStatus? status, int page) =>
+        RedirectToAction(nameof(Accounts), new { role, status, pageNumber = page > 1 ? page : (int?)null });
+
+    private async Task<IActionResult> AccountsViewAsync(
+        Role? role, AccountStatus? status, int pageNumber,
+        UpdateAccountRequest? form, int? editId, AccountStatus? editStatus, CancellationToken ct)
+    {
+        var result = await _accounts.SearchAsync(new AccountSearchCriteria
+        {
+            Role = role,
+            Status = status,
+            Page = pageNumber,
+            PageSize = AccountsPageSize
+        }, ct);
+
+        return View(nameof(Accounts), new AccountsViewModel
+        {
+            Result = result,
+            Role = role,
+            Status = status,
+            Form = form,
+            EditId = editId,
+            EditCurrentStatus = editStatus,
+            CurrentAccountId = User.GetAccountId(),
+            Pager = new PagerViewModel(
+                result.Page,
+                result.TotalPages,
+                "/Admin/Accounts",
+                new Dictionary<string, object?> { ["role"] = role, ["status"] = status })
+        });
+    }
+
+    private void AddFormErrors(AccountValidationException ex)
+    {
+        foreach (var error in ex.Errors)
+        {
+            ModelState.AddModelError(error.Key, error.Value);
+        }
+    }
+
+    private static UpdateAccountRequest ToForm(ManagedAccountDto account) => new()
+    {
+        FullName = account.FullName,
+        Email = account.Email,
+        Code = account.Code,
+        Role = account.Role,
+        Status = account.Status,
+        ReaderType = account.ReaderType
+    };
 }

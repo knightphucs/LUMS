@@ -31,12 +31,3 @@ public class CirculationViewModel
 
     public CirculationStatsDto Stats { get; init; } = new(0, 0, 0m);
 }
-
-public record CirculationReceipt(
-    DateTime Time,
-    string Librarian,
-    string? ReaderName,
-    string? ReaderCode,
-    IReadOnlyList<CirculationReceiptLine> Lines);
-
-public record CirculationReceiptLine(string CopyId, string BookTitle, CirculationItemType Type, DateOnly? DueDate, decimal Fine);

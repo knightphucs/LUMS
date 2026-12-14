@@ -85,7 +85,6 @@ public class ProfileService : IProfileService
         account.Email = email;
         account.PhoneNumber = phoneNumber;
 
-        _accounts.Update(account);
         await AddSystemLogAsync(
             accountId,
             "Cập nhật thông tin cá nhân",
@@ -129,7 +128,6 @@ public class ProfileService : IProfileService
 
         account.PasswordHash = _hasher.Hash(request.NewPassword);
 
-        _accounts.Update(account);
         await AddSystemLogAsync(
             accountId,
             "Đổi mật khẩu",

@@ -73,6 +73,61 @@ public class LoanService : ILoanService
     {
         return _fines.SumUnpaidByReaderAsync(readerId, ct);
     }
+
+    public async Task<PagedResult<LoanHistoryItemDto>> GetHistoryAsync(
+        int readerId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var today = _clock.Today;
+        var result = await _loans.GetByReaderAsync(readerId, Math.Max(1, page), Math.Clamp(pageSize, 1, 50), ct);
+        var items = result.Items
+            .Select(l => new LoanHistoryItemDto(
+                l.Id,
+                l.CopyId,
+                l.Copy.BookTitleId,
+                l.Copy.BookTitle.Title,
+                l.Copy.BookTitle.CoverImage,
+                l.BorrowedAt,
+                l.DueDate,
+                l.ReturnedDate,
+                l.GetOverdueDays(today),
+                l.Status))
+            .ToList();
+        return new PagedResult<LoanHistoryItemDto>(items, result.TotalCount, result.Page, result.PageSize);
+    }
+
+    public async Task<PagedResult<LoanListItemDto>> SearchLoansAsync(
+        LoanListCriteria criteria, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(criteria.Status))
+        {
+            throw new DomainException("Trạng thái lọc khoản mượn không hợp lệ.");
+        }
+
+        if (criteria.Month is < 1 or > 12)
+        {
+            throw new DomainException("Tháng lọc phải từ 1 đến 12.");
+        }
+
+        var today = _clock.Today;
+        var result = await _loans.SearchAsync(
+            criteria.Status, criteria.Keyword?.Trim(), criteria.Year, criteria.Month, today,
+            Math.Max(1, criteria.Page), Math.Clamp(criteria.PageSize, 1, 100), ct);
+
+        var items = result.Items
+            .Select(l => new LoanListItemDto(
+                l.Id,
+                l.CopyId,
+                l.Copy.BookTitle.Title,
+                l.Reader.FullName,
+                l.Reader.Code,
+                l.BorrowedAt,
+                l.DueDate,
+                l.ReturnedDate,
+                l.GetOverdueDays(today),
+                l.Status))
+            .ToList();
+        return new PagedResult<LoanListItemDto>(items, result.TotalCount, result.Page, result.PageSize);
+    }
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)
@@ -220,16 +275,13 @@ public class LoanService : ILoanService
         loan.Status = LoanStatus.DaTra;
         loan.ReturnedDate = today;
 
-        // Kiểm tra hàng đợi đặt trước của đầu sách.
-        var nextReservation = await _reservations.GetNextPendingAsync(
-            loan.Copy.BookTitleId, ct);
+        // Kiểm tra hàng đợi đặt trước của đầu sách: người đứng đầu chuyển "Sẵn sàng nhận sách",
+        // các lượt còn lại được đánh lại hạng (FR-01-05).
+        var nextReservation = await ReservationQueue.PromoteNextAsync(
+            _reservations, loan.Copy.BookTitleId, today, ct);
 
         if (nextReservation is not null)
         {
-            // Chuyển lượt đặt trước đầu tiên sang trạng thái sẵn sàng nhận.
-            nextReservation.Status = ReservationStatus.SanSangNhanSach;
-            nextReservation.HoldUntil = today.AddDays(3);
-
             // Giữ bản sao cho độc giả đang đứng đầu hàng đợi.
             loan.Copy.Status = CopyStatus.DangGiuCho;
         }
@@ -398,7 +450,8 @@ public class LoanService : ILoanService
         switch (copy.Status)
         {
             case CopyStatus.SanSang:
-                return (null, null);
+                // Độc giả đang đặt trước chính đầu sách này thì lượt đó được hoàn tất khi mượn (FR-01-05).
+                return (null, await _reservations.GetActiveForReaderAsync(reader.Id, copy.BookTitleId, ct));
             case CopyStatus.DangGiuCho:
                 var pickup = await _reservations.GetReadyForPickupAsync(reader.Id, copy.BookTitleId, ct);
                 return pickup is null
@@ -442,10 +495,11 @@ public class LoanService : ILoanService
             };
             await _loans.AddAsync(loan, ct);
 
+            var borrowedHeldCopy = copy.Status == CopyStatus.DangGiuCho;
             copy.Status = CopyStatus.DangDuocMuon;
             if (item.Pickup is not null)
             {
-                item.Pickup.Status = ReservationStatus.DaHoanTat;
+                await CompleteReservationAsync(item.Pickup, borrowedHeldCopy, ct);
             }
 
             await _logs.AddAsync(new SystemLog
@@ -465,6 +519,27 @@ public class LoanService : ILoanService
             .Select(c => new CheckOutResult(c.Loan.Id, c.Item.CopyId, c.Item.BookTitle, c.Loan.DueDate, readerAfter!))
             .ToList();
         return new CirculationResultDto(readerAfter, checkOuts, checkIns);
+    }
+
+    /// <summary>
+    /// Độc giả mượn sách mình đã đặt trước → lượt đặt trước "Đã hoàn tất" (FR-01-05). Nếu lượt đang chờ thì hàng chờ
+    /// được đánh lại hạng; nếu lượt đang được giữ một bản sao khác (Độc giả mượn bản "Sẵn sàng" thay vì bản đang giữ)
+    /// thì bản đang giữ được chuyển cho người kế tiếp hoặc trở lại "Sẵn sàng".
+    /// </summary>
+    private async Task CompleteReservationAsync(Reservation reservation, bool borrowedHeldCopy, CancellationToken ct)
+    {
+        var wasWaiting = reservation.Status == ReservationStatus.DangCho;
+        var holdsAnotherCopy = reservation.Status == ReservationStatus.SanSangNhanSach && !borrowedHeldCopy;
+        reservation.Status = ReservationStatus.DaHoanTat;
+
+        if (holdsAnotherCopy)
+        {
+            await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, _clock.Today, ct);
+        }
+        else if (wasWaiting)
+        {
+            await ReservationQueue.RenumberAsync(_reservations, reservation.BookTitleId, ct);
+        }
     }
 
     private static CirculationItemDto ToDto(PlanItem i) => new(
