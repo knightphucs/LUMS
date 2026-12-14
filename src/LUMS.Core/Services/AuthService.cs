@@ -101,12 +101,14 @@ public class AuthService : IAuthService
         return RegisterResult.Fail("Mật khẩu phải có từ 8 đến 100 ký tự.");
     }
 
-    if (await _accounts.ExistsByCodeAsync(code, ct))
+    // Email và mã dùng chung ô đăng nhập: kiểm tra chéo cả hai cột như AccountService (FR-03-01).
+    var (emailTaken, codeTaken) = await _accounts.GetLoginConflictsAsync(email, code, null, ct);
+    if (codeTaken)
     {
         return RegisterResult.Fail("Mã sinh viên/nhân viên đã được sử dụng.", isConflict: true);
     }
 
-    if (await _accounts.ExistsByEmailAsync(email, ct))
+    if (emailTaken)
     {
         return RegisterResult.Fail("Email đã được sử dụng.", isConflict: true);
     }

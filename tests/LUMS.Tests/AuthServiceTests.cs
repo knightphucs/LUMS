@@ -355,6 +355,47 @@ public async Task Register_DuplicateEmail_ReturnsFailure()
 }
 
 [Fact]
+public async Task Register_CodeEqualsExistingEmail_ReturnsFailure()
+{
+    AddAccount();
+
+    // Mã đăng ký trùng email của tài khoản khác → hai giá trị sẽ gây nhập nhằng ở ô đăng nhập.
+    var request = new RegisterRequest(
+        "Nguyen Van B",
+        "student@lums.edu.vn",
+        "another@example.com",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.False(result.Succeeded);
+    Assert.Contains("Mã", result.Error);
+    Assert.Single(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
+
+[Fact]
+public async Task Register_EmailEqualsExistingCode_ReturnsFailure()
+{
+    AddAccount();
+
+    var request = new RegisterRequest(
+        "Nguyen Van B",
+        "22500099",
+        "22500001",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.False(result.Succeeded);
+    Assert.Contains("Email", result.Error);
+    Assert.Single(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
+
+[Fact]
 public async Task Register_DuplicateCode_IsMarkedAsConflict()
 {
     AddAccount();

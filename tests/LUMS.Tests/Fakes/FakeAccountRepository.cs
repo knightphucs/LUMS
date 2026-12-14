@@ -8,14 +8,6 @@ namespace LUMS.Tests.Fakes;
 
 public sealed class FakeAccountRepository : IAccountRepository
 {
-    public Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default) =>
-    Task.FromResult(Items.Any(a =>
-        string.Equals(a.Code, code, StringComparison.OrdinalIgnoreCase)));
-
-    public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) =>
-    Task.FromResult(Items.Any(a =>
-        string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase)));
-    
     public List<Account> Items { get; } = new();
 
     public Task<Account?> GetByLoginAsync(
