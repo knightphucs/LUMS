@@ -85,16 +85,32 @@ public class AuthService : IAuthService
         return RegisterResult.Fail("Loại độc giả không hợp lệ.");
     }
 
+    // Cùng giới hạn với cột trong DB và RegisterViewModel — API cũng đi qua đây nên phải kiểm tra ở service.
+    if (fullName.Length > 100 || code.Length > 20 || email.Length > 100)
+    {
+        return RegisterResult.Fail("Họ tên, mã hoặc email vượt quá độ dài cho phép.");
+    }
+
+    if (!System.Net.Mail.MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+    {
+        return RegisterResult.Fail("Email không hợp lệ.");
+    }
+
+    if (request.Password.Length is < 8 or > 100)
+    {
+        return RegisterResult.Fail("Mật khẩu phải có từ 8 đến 100 ký tự.");
+    }
+
     // Email và mã dùng chung ô đăng nhập: kiểm tra chéo cả hai cột như AccountService (FR-03-01).
     var (emailTaken, codeTaken) = await _accounts.GetLoginConflictsAsync(email, code, null, ct);
     if (codeTaken)
     {
-        return RegisterResult.Fail("Mã sinh viên/nhân viên đã được sử dụng.");
+        return RegisterResult.Fail("Mã sinh viên/nhân viên đã được sử dụng.", isConflict: true);
     }
 
     if (emailTaken)
     {
-        return RegisterResult.Fail("Email đã được sử dụng.");
+        return RegisterResult.Fail("Email đã được sử dụng.", isConflict: true);
     }
 
     var account = new Account
