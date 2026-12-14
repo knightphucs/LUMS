@@ -9,6 +9,8 @@ public sealed class FakeUnitOfWork : IUnitOfWork
     /// <summary>Đặt để mô phỏng SaveChanges lỗi (vd DB mất kết nối).</summary>
     public Exception? ThrowOnSave { get; set; }
 
+    public Task<T> ExecuteSerializableAsync<T>(Func<Task<T>> operation, CancellationToken ct = default) => operation();
+
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
     {
         if (ThrowOnSave is not null)

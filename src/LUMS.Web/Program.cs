@@ -44,6 +44,8 @@ builder.Services
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Forbidden";
 
+        options.Events.OnValidatePrincipal = AuthCookie.ValidateAccessAsync;
+
         options.Events.OnRedirectToLogin = context =>
         {
             if (context.Request.Path.StartsWithSegments("/api"))

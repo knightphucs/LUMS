@@ -1,5 +1,7 @@
 
 using System.Security.Claims;
+using LUMS.Core.Enums;
+using LUMS.Core.Interfaces.Repositories;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -11,6 +13,24 @@ namespace LUMS.Web.Security;
 /// </summary>
 public static class AuthCookie
 {
+    /// <summary>FR-03-01: kiểm tra quyền truy cập hiện hành của mỗi phiên đăng nhập.</summary>
+    public static async Task ValidateAccessAsync(CookieValidatePrincipalContext context)
+    {
+        var user = context.Principal;
+        var http = context.HttpContext;
+        if (int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+        {
+            var accounts = http.RequestServices.GetRequiredService<IAccountRepository>();
+            var access = await accounts.GetAccessAsync(id, http.RequestAborted);
+            if (access is { Status: AccountStatus.HoatDong } &&
+                access.Role.ToString() == user!.GetRoleName() && access.Code == user.GetCode())
+                return;
+        }
+
+        context.RejectPrincipal();
+        await http.SignOutAsync(context.Scheme.Name);
+    }
+
     public static ClaimsPrincipal BuildPrincipal(
         int id,
         string fullName,
