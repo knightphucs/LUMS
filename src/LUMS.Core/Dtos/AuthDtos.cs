@@ -19,3 +19,18 @@ public record LoginResult(bool Succeeded, string? Error, AuthenticatedUser? User
         null,
         minutesRemaining);
 }
+
+public record RegisterRequest(
+    string FullName,
+    string Code,
+    string Email,
+    string Password,
+    ReaderType ReaderType
+);
+
+public record RegisterResult(bool Succeeded, string? Error)
+{
+    public static RegisterResult Success() => new(true, null);
+
+    public static RegisterResult Fail(string error) => new(false, error);
+}

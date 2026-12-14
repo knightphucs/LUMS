@@ -22,6 +22,12 @@ public class AccountRepository : EfRepository<Account>, IAccountRepository
         Db.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Email == email, ct);
 
+    public Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default) =>
+        Db.Accounts.AnyAsync(a => a.Code == code, ct);
+
+    public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) =>
+        Db.Accounts.AnyAsync(a => a.Email == email, ct);
+
     public Task<int> CountAsync(CancellationToken ct = default) =>
         Db.Accounts.CountAsync(ct);
 

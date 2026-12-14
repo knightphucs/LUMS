@@ -286,4 +286,88 @@ public class AuthServiceTests
 
         Assert.Equal("/uploads/avatars/a.png", result.User!.AvatarImage);
     }
+
+    [Fact]
+public async Task Register_ValidRequest_CreatesPendingReaderAccount()
+{
+    var request = new RegisterRequest(
+        " Nguyen Van B ",
+        "22500099",
+        "newstudent@example.com",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.True(result.Succeeded);
+    Assert.Null(result.Error);
+
+    var account = Assert.Single(_accounts.Items);
+    Assert.Equal("Nguyen Van B", account.FullName);
+    Assert.Equal("22500099", account.Code);
+    Assert.Equal("newstudent@example.com", account.Email);
+    Assert.Equal(Role.DocGia, account.Role);
+    Assert.Equal(ReaderType.SinhVien, account.ReaderType);
+    Assert.Equal(AccountStatus.ChoXacNhan, account.Status);
+    Assert.NotEqual("NewPassword@123", account.PasswordHash);
+    Assert.Equal(_clock.Now, account.CreatedAt);
+    Assert.Equal(1, _uow.SaveCount);
+}
+
+[Fact]
+public async Task Register_DuplicateCode_ReturnsFailure()
+{
+    AddAccount();
+
+    var request = new RegisterRequest(
+        "Nguyen Van B",
+        "22500001",
+        "another@example.com",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.False(result.Succeeded);
+    Assert.Contains("Mã", result.Error);
+    Assert.Single(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
+
+[Fact]
+public async Task Register_DuplicateEmail_ReturnsFailure()
+{
+    AddAccount();
+
+    var request = new RegisterRequest(
+        "Nguyen Van B",
+        "22500099",
+        "student@lums.edu.vn",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.False(result.Succeeded);
+    Assert.Contains("Email", result.Error);
+    Assert.Single(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
+
+[Fact]
+public async Task Register_MissingInformation_ReturnsFailure()
+{
+    var request = new RegisterRequest(
+        "",
+        "22500099",
+        "newstudent@example.com",
+        "NewPassword@123",
+        ReaderType.SinhVien);
+
+    var result = await CreateSut().RegisterAsync(request);
+
+    Assert.False(result.Succeeded);
+    Assert.Empty(_accounts.Items);
+    Assert.Equal(0, _uow.SaveCount);
+}
 }

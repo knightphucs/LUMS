@@ -1,0 +1,170 @@
+@model LUMS.Web.Models.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Đăng ký tài khoản";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LUMS</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+
+    <style>
+        /* Chỉ áp dụng cho trang đăng ký, không ảnh hưởng các form khác. */
+        .register-card { width: min(100%, 480px); }
+        .register-intro {
+            color: var(--c-muted);
+            font-size: 13px;
+            margin-top: -12px;
+            margin-bottom: var(--s3);
+        }
+        .register-form { display: grid; gap: var(--s2); }
+        .register-form .field { margin: 0; }
+        .register-form .field input,
+        .register-form .field select {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 12px;
+            font: inherit;
+            font-size: 14px;
+            color: var(--c-text);
+            background: var(--c-surface);
+            border: 1px solid var(--c-border-strong);
+            border-radius: var(--radius);
+        }
+        .register-form .field input:focus,
+        .register-form .field select:focus {
+            border-color: var(--c-primary);
+            outline: 3px solid #c7d6fb;
+            outline-offset: 0;
+        }
+        .register-form .field__error {
+            display: block;
+            color: var(--c-danger);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        .register-form .field__error:empty { display: none; }
+        .register-form .btn {
+            width: 100%;
+            min-height: 44px;
+            margin-top: 4px;
+        }
+        .register-card .alert { margin: 0 0 var(--s2); }
+        .register-note {
+            color: var(--c-muted);
+            font-size: 12px;
+            line-height: 1.5;
+            margin-top: var(--s2);
+        }
+        @@media (max-width: 768px) {
+            .auth__form { padding: var(--s3) var(--s2); }
+            .register-card { width: 100%; max-width: 480px; }
+        }
+    </style>
+</head>
+<body class="body--auth">
+    <main class="auth">
+        <section class="auth__brand" aria-label="Giới thiệu LUMS">
+            <a class="auth__logo"
+               asp-controller="Home"
+               asp-action="Index"
+               aria-label="LUMS - Trang chủ">LUMS</a>
+
+            <div>
+                <h2>Library Management System</h2>
+                <p>Hệ thống quản lý thư viện</p>
+            </div>
+
+            <p>Đăng ký tài khoản để sử dụng các dịch vụ thư viện.</p>
+        </section>
+
+        <section class="auth__form" aria-labelledby="register-title">
+            <div class="auth-card register-card">
+                <h1 id="register-title">Đăng ký tài khoản</h1>
+                <p class="register-intro">Vui lòng điền đầy đủ thông tin bên dưới.</p>
+
+                <form asp-controller="Account"
+                      asp-action="Register"
+                      method="post"
+                      class="register-form">
+                    @Html.AntiForgeryToken()
+
+                    <div asp-validation-summary="ModelOnly"
+                         class="alert alert--danger"
+                         role="alert"></div>
+
+                    <div class="field">
+                        <label asp-for="FullName"></label>
+                        <input asp-for="FullName"
+                               autocomplete="name"
+                               placeholder="Nhập họ và tên"
+                               autofocus />
+                        <span asp-validation-for="FullName" class="field__error"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="Code"></label>
+                        <input asp-for="Code"
+                               autocomplete="username"
+                               placeholder="Nhập mã sinh viên/nhân viên" />
+                        <span asp-validation-for="Code" class="field__error"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="Email"></label>
+                        <input asp-for="Email"
+                               type="email"
+                               autocomplete="email"
+                               placeholder="name@example.com" />
+                        <span asp-validation-for="Email" class="field__error"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="ReaderType"></label>
+                        <select asp-for="ReaderType">
+                            <option value="SinhVien">Sinh viên</option>
+                            <option value="GiangVien">Giảng viên</option>
+                        </select>
+                        <span asp-validation-for="ReaderType" class="field__error"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="Password"></label>
+                        <input asp-for="Password"
+                               autocomplete="new-password"
+                               placeholder="Tối thiểu 8 ký tự" />
+                        <span asp-validation-for="Password" class="field__error"></span>
+                    </div>
+
+                    <div class="field">
+                        <label asp-for="ConfirmPassword"></label>
+                        <input asp-for="ConfirmPassword"
+                               autocomplete="new-password"
+                               placeholder="Nhập lại mật khẩu" />
+                        <span asp-validation-for="ConfirmPassword" class="field__error"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn--primary">
+                        Đăng ký
+                    </button>
+                </form>
+
+                <p class="register-note">
+                    Tài khoản mới sẽ ở trạng thái chờ Admin xác nhận. Bạn chỉ có thể đăng nhập
+                    sau khi tài khoản được phê duyệt.
+                </p>
+
+                <div class="auth-card__foot">
+                    Đã có tài khoản?
+                    <a asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

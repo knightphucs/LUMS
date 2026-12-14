@@ -5,6 +5,12 @@
 }
 
 <div class="auth-card">
+    @if (TempData["RegisterSuccess"] is string message)
+{
+    <div class="alert alert--ok" role="alert">
+        @message
+    </div>
+}
     <h1>Đăng nhập</h1>
 
     <form method="post" asp-controller="Account" asp-action="Login" novalidate>
@@ -52,7 +58,7 @@
 
     <div class="auth-card__foot">
         Chưa có tài khoản?
-        <a href="#" data-toast="Đăng ký tài khoản (UC-00-02) chưa nằm trong phạm vi bản demo.">Đăng ký ngay</a>
+        <a asp-controller="Account" asp-action="Register">Đăng ký ngay</a>
     </div>
 
     @if (ViewData["ShowDemoAccounts"] is true)
