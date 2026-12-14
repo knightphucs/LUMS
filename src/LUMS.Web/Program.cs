@@ -16,6 +16,9 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// FR-02-05: đồ án sử dụng QuestPDF theo giấy phép Community dành cho học tập.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 builder.Services
     .AddCore()
     .AddInfrastructure(builder.Configuration);

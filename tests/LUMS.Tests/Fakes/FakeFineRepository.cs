@@ -30,6 +30,9 @@ public sealed class FakeFineRepository : IFineRepository
             .Take(take)
             .ToList());
 
+    public Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(f => f.Id == id));
+
     public Task<Fine?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(f => f.Id == id));
 

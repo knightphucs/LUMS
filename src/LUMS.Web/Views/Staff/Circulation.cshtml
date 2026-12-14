@@ -2,8 +2,14 @@
 @{
     ViewData["Title"] = "Quầy Thủ thư - Xử lý Mượn / Trả";
     var flash = TempData["Flash"] as string;
+    var exportError = TempData["Error"] as string;
     var reader = Model.Reader;
     var receipt = Model.Receipt;
+}
+
+@if (exportError is not null)
+{
+    <div class="alert alert--danger" role="alert">@exportError</div>
 }
 
 @* Wireframe 04 · Màn hình Xử lý Mượn - Trả (FR-02-01 mượn, FR-02-02 trả).
@@ -141,10 +147,16 @@
         <div class="circ__actions">
             <button type="submit" name="op" value="confirm" class="btn btn--primary circ__confirm"
                     disabled="@(!Model.CanConfirm)">Xác nhận giao dịch</button>
-            <button type="button" class="btn btn--outline-muted" data-print disabled="@(receipt is null)"
-                    title="@(receipt is null ? "Xác nhận giao dịch trước để in biên lai" : "In biên lai giao dịch vừa xác nhận")">In biên lai</button>
+            @if (receipt is not null)
+            {
+                <a class="btn btn--outline-muted" asp-action="PrintCirculationReceipt" asp-route-receiptId="@receipt.Id">In biên lai</a>
+            }
             <a class="btn btn--outline-muted" asp-action="Circulation">Hủy</a>
         </div>
+        @if (receipt is null && exportError is null)
+        {
+            <p class="muted small">Xác nhận giao dịch để có biên lai PDF.</p>
+        }
 
         @if (Model.ReaderLoans is not null && reader is not null)
         {
@@ -244,21 +256,18 @@
         <h3 class="panel__title" id="receipt-title">Biên lai giao dịch · @DisplayText.DateTimeText(receipt.Time)</h3>
         <dl class="info-list">
             <dt>Thủ thư</dt><dd>@receipt.Librarian</dd>
-            @if (receipt.ReaderName is not null)
-            {
-                <dt>Độc giả</dt><dd>@receipt.ReaderName (@receipt.ReaderCode)</dd>
-            }
         </dl>
         <table class="table table--compact">
-            <thead><tr><th>Mã bản sao</th><th>Tên sách</th><th>Giao dịch</th><th>Hạn trả / Ngày trả</th><th>Tiền phạt</th></tr></thead>
+            <thead><tr><th>Mã bản sao</th><th>Tên sách</th><th>Độc giả</th><th>Giao dịch</th><th>Hạn trả / Ngày trả</th><th>Tiền phạt</th></tr></thead>
             <tbody>
                 @foreach (var line in receipt.Lines)
                 {
                     <tr>
                         <td>@line.CopyId</td>
                         <td>@line.BookTitle</td>
+                        <td>@line.ReaderName (@line.ReaderCode)</td>
                         <td>@(line.Type == CirculationItemType.Tra ? "Trả sách" : "Mượn sách")</td>
-                        <td>@(line.DueDate is DateOnly d ? DisplayText.Date(d) : "")</td>
+                        <td>@DisplayText.Date(line.Date)</td>
                         <td>@DisplayText.Money(line.Fine)</td>
                     </tr>
                 }

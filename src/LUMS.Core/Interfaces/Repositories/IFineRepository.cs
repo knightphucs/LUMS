@@ -15,6 +15,8 @@ public interface IFineRepository : IRepository<Fine>
     /// </summary>
     Task<IReadOnlyList<Fine>> SearchAsync(string? readerCode, bool unpaidOnly, int take, CancellationToken ct = default);
 
+    Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default);
+
     /// <summary>Phiếu phạt theo Id kèm Độc giả, CÓ tracking (để đánh dấu đã thu tiền — FR-02-04).</summary>
     Task<Fine?> GetForUpdateAsync(int id, CancellationToken ct = default);
 }

@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Phạt & Hỏng/Mất";
     var flash = TempData["Flash"] as string;
+    var paidFineId = TempData["PaidFineId"] as int?;
     var error = TempData["Error"] as string;
     var p = Model.Preview;
     var type = Model.Incident?.Type ?? FineType.Hong;
@@ -14,7 +15,14 @@
 <div class="fines">
     @if (!string.IsNullOrEmpty(flash))
     {
-        <div class="alert alert--ok" role="status">@flash</div>
+        <div class="alert alert--ok" role="status">
+            @flash
+            @if (paidFineId is int id)
+            {
+                <a class="btn btn--outline-muted btn--sm" asp-action="PrintFineReceipt" asp-route-id="@id"
+                   asp-route-readerCode="@Model.ReaderCode" asp-route-all="@Model.ShowAll">In biên lai</a>
+            }
+        </div>
     }
     @if (!string.IsNullOrEmpty(error))
     {
@@ -175,6 +183,11 @@
                                             <input type="hidden" name="all" value="@(Model.ShowAll ? "true" : "false")" />
                                             <button type="submit" class="btn btn--outline btn--sm">Thu tiền</button>
                                         </form>
+                                    }
+                                    else
+                                    {
+                                        <a class="btn btn--outline-muted btn--sm" asp-action="PrintFineReceipt" asp-route-id="@f.Id"
+                                           asp-route-readerCode="@Model.ReaderCode" asp-route-all="@Model.ShowAll">In biên lai</a>
                                     }
                                 </td>
                             </tr>

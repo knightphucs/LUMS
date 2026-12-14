@@ -281,4 +281,26 @@ public class FineServiceTests
         Assert.Equal(4, all.Count);
         Assert.Equal("Nguyễn Văn A", unpaid[0].ReaderName);
     }
+
+    [Fact]
+    public async Task GetPaidFineAsync_OnlyReturnsReceiptAfterPayment()
+    {
+        var fine = AddFine(5, PaymentStatus.ChuaThanhToan);
+        fine.Copy = AddCopy();
+        fine.CopyId = fine.Copy.Id;
+        var service = CreateSut();
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetPaidFineAsync(99));
+        await Assert.ThrowsAsync<DomainException>(() => service.GetPaidFineAsync(fine.Id));
+
+        await service.MarkPaidAsync(fine.Id, LibrarianId);
+        var receipt = await service.GetPaidFineAsync(fine.Id);
+
+        Assert.Equal(fine.Id, receipt.Id);
+        Assert.Equal(_reader.FullName, receipt.ReaderName);
+        Assert.Equal(fine.Copy.BookTitle.Title, receipt.BookTitle);
+        Assert.Equal(fine.Amount, receipt.Amount);
+        Assert.Equal(_clock.Now, receipt.PaidAt);
+        Assert.Equal(1, _uow.SaveCount);
+    }
 }
