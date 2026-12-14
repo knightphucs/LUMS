@@ -10,13 +10,19 @@ public sealed class ApiExceptionFilterAttribute : ExceptionFilterAttribute
     public override void OnException(ExceptionContext context)
     {
         // Sai quy định (chính sách mượn trả...) → 400 kèm lỗi theo từng trường, giống ModelState của [ApiController].
-        if (context.Exception is PolicyValidationException policy)
+        var (fieldErrors, validationTitle) = context.Exception switch
         {
-            var errors = policy.Errors.ToDictionary(e => e.Key, e => new[] { e.Value });
+            PolicyValidationException policy => (policy.Errors, "Cấu hình quy định không hợp lệ"),
+            AccountValidationException account => (account.Errors, "Thông tin tài khoản không hợp lệ"),
+            _ => (null, string.Empty)
+        };
+        if (fieldErrors is not null)
+        {
+            var errors = fieldErrors.ToDictionary(e => e.Key, e => new[] { e.Value });
             context.Result = new ObjectResult(new ValidationProblemDetails(errors)
             {
                 Status = StatusCodes.Status400BadRequest,
-                Title = "Cấu hình quy định không hợp lệ"
+                Title = validationTitle
             })
             {
                 StatusCode = StatusCodes.Status400BadRequest

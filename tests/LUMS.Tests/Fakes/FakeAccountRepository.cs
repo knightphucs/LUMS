@@ -1,5 +1,7 @@
 
+using LUMS.Core.Dtos;
 using LUMS.Core.Entities;
+using LUMS.Core.Enums;
 using LUMS.Core.Interfaces.Repositories;
 
 namespace LUMS.Tests.Fakes;
@@ -77,5 +79,37 @@ public sealed class FakeAccountRepository : IAccountRepository
             .ToList();
 
         return Task.FromResult(result);
+    }
+
+    public Task<PagedResult<ManagedAccountDto>> SearchAsync(
+        Role? role, AccountStatus? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        var matches = Items.Where(a => (role is null || a.Role == role) && (status is null || a.Status == status))
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+            .ToList();
+        page = Math.Min(page, Math.Max(1, (int)Math.Ceiling(matches.Count / (double)pageSize)));
+        var items = matches.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new ManagedAccountDto(a.Id, a.FullName, a.Email, a.Code, a.Role, a.Status, a.ReaderType, a.CreatedAt))
+            .ToList();
+        return Task.FromResult(new PagedResult<ManagedAccountDto>(items, matches.Count, page, pageSize));
+    }
+
+    public Task<(bool Email, bool Code)> GetLoginConflictsAsync(
+        string email, string code, int? excludedId, CancellationToken ct = default)
+    {
+        var logins = Items.Where(a => a.Id != excludedId).SelectMany(a => new[] { a.Email, a.Code })
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Task.FromResult((logins.Contains(email), logins.Contains(code)));
+    }
+
+    public Task<AccountAccessDto?> GetAccessAsync(int id, CancellationToken ct = default)
+    {
+        var account = Items.SingleOrDefault(a => a.Id == id);
+        return Task.FromResult(account is null ? null : new AccountAccessDto(account.Role, account.Status, account.Code));
+    }
+
+    public void UpdateLoginState(Account account)
+    {
+        // Đối tượng được lưu trực tiếp trong Items.
     }
 }
