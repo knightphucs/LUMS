@@ -24,6 +24,20 @@ public class StaffBooksApiController : ControllerBase
         _books = books;
     }
 
+    /// <summary>Xuất Excel kiểm kê kho sách theo bộ lọc (FR-02-05); bỏ qua phân trang, tối đa 10.000 dòng.</summary>
+    /// <response code="200">Tệp .xlsx.</response>
+    /// <response code="409">Không có đầu sách nào phù hợp để xuất.</response>
+    [HttpGet("export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Export(
+        string? keyword, string? category, bool? inStock,
+        [FromServices] IInventoryExportService export, CancellationToken ct)
+    {
+        var file = await export.ExportBooksAsync(
+            new BookSearchCriteria { Keyword = keyword, Category = category, InStock = inStock }, ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
     /// <summary>Thêm đầu sách mới cùng <c>copyCount</c> bản sao (multipart; <c>coverFile</c> là ảnh bìa tùy chọn, tối đa 2 MB).</summary>
     /// <response code="201">Đã tạo; trả Id đầu sách.</response>
     /// <response code="409">Sai đầu vào hoặc trùng ISBN (dùng <c>GET merge-suggestion</c> rồi <c>POST {id}/copies</c> để gộp).</response>
