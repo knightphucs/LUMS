@@ -52,6 +52,12 @@ public sealed class FakeReservationRepository : IReservationRepository
             .OrderBy(r => r.ReservedAt)
             .FirstOrDefault());
 
+    public Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Reservation>>(Items
+            .Where(r => r.Status == ReservationStatus.SanSangNhanSach && r.HoldUntil is { } until && until < today)
+            .OrderBy(r => r.HoldUntil).ThenBy(r => r.Id)
+            .ToList());
+
     public Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(r => r.Id == id));
 

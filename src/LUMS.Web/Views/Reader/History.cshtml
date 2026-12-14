@@ -1,0 +1,61 @@
+@model LoanHistoryViewModel
+@{
+    ViewData["Title"] = "Lịch sử mượn";
+}
+
+@* FR-01-03: toàn bộ khoản mượn của Độc giả, gồm cả sách đã trả. *@
+<div class="my-loans">
+    <h1 class="page-title">Lịch sử mượn (@Model.Result.TotalCount lượt)</h1>
+
+    @if (Model.Result.Items.Count == 0)
+    {
+        <div class="empty">
+            <p><strong>Bạn chưa có lượt mượn nào.</strong></p>
+            <p><a asp-controller="Books" asp-action="Index">Tra cứu sách</a> để bắt đầu.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--loans">
+                <thead>
+                    <tr>
+                        <th><span class="sr-only">Ảnh</span></th>
+                        <th>Tên sách</th>
+                        <th>Ngày mượn</th>
+                        <th>Hạn trả</th>
+                        <th>Ngày trả</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loan in Model.Result.Items)
+                    {
+                        <tr>
+                            <td>
+                                @if (!string.IsNullOrEmpty(loan.CoverImage))
+                                {
+                                    <img class="thumb" src="@loan.CoverImage" alt="" aria-hidden="true" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <span class="thumb" aria-hidden="true"></span>
+                                }
+                            </td>
+                            <td>
+                                <a asp-controller="Books" asp-action="Details" asp-route-id="@loan.BookTitleId">@loan.BookTitle</a>
+                                <div class="muted small">@loan.CopyId</div>
+                            </td>
+                            <td class="nowrap">@DisplayText.Date(DateOnly.FromDateTime(loan.BorrowedAt))</td>
+                            <td class="nowrap">@DisplayText.Date(loan.DueDate)</td>
+                            <td class="nowrap">@(loan.ReturnedDate is { } returned ? DisplayText.Date(returned) : "—")</td>
+                            <td><span class="badge @DisplayText.LoanStateBadge(loan.Status, loan.OverdueDays)">@DisplayText.LoanStateName(loan.Status, loan.OverdueDays)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="_Pager" model="Model.Pager" />
+    }
+</div>

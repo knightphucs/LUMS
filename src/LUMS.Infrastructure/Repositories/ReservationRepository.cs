@@ -118,4 +118,16 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
             .Include(r => r.BookTitle)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
+
+    // Lượt "Sẵn sàng nhận sách" đã quá hạn giữ chỗ, kèm đầu sách (có tracking) để hết hạn.
+    public async Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default)
+    {
+        return await Db.Reservations
+            .Include(r => r.BookTitle)
+            .Where(r => r.Status == ReservationStatus.SanSangNhanSach
+                        && r.HoldUntil != null
+                        && r.HoldUntil < today)
+            .OrderBy(r => r.HoldUntil).ThenBy(r => r.Id)
+            .ToListAsync(ct);
+    }
 }

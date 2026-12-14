@@ -25,4 +25,11 @@ public interface IReservationService
     /// nếu lượt bị hủy đang được giữ bản sao thì bản sao chuyển cho người kế tiếp, hoặc về "Sẵn sàng" nếu hết hàng chờ.
     /// </summary>
     Task CancelAsync(int reservationId, int readerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// FR-01-05: lượt "Sẵn sàng nhận sách" quá hạn giữ chỗ (HoldUntil đã qua) → "Đã hủy"; bản sao đang giữ chuyển cho
+    /// người kế tiếp trong hàng chờ hoặc về "Sẵn sàng". Mỗi lượt ghi một dòng nhật ký; lưu một lần.
+    /// Trả về số lượt đã hết hạn.
+    /// </summary>
+    Task<int> ExpireOverdueHoldsAsync(CancellationToken ct = default);
 }

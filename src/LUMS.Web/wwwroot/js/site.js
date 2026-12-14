@@ -235,6 +235,14 @@
         });
     });
 
+    // Dòng bảng có data-href: bấm vào bất kỳ chỗ nào của dòng đều chuyển trang (Dashboard → trang chi tiết).
+    // Liên kết/nút bên trong dòng vẫn tự xử lý, không bị chặn.
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('tr[data-href]');
+        if (!row || e.target.closest('a, button, input, select, textarea, label')) { return; }
+        window.location.href = row.getAttribute('data-href');
+    });
+
     // Server trả lại trang kèm lỗi / gợi ý gộp → tự mở lại hộp thoại tương ứng.
     document.querySelectorAll('dialog[data-open-on-load="true"]').forEach(function (dialog) {
         if (typeof dialog.showModal === 'function') { dialog.showModal(); }

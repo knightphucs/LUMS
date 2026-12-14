@@ -1,0 +1,100 @@
+@model LoansViewModel
+@{
+    ViewData["Title"] = "Khoản mượn";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+    var hasFilter = Model.Status != LoanListStatus.TatCa || !string.IsNullOrWhiteSpace(Model.Keyword)
+                    || Model.Year is not null || Model.Month is not null;
+}
+
+@* Danh sách khoản mượn cho Thủ thư / Admin. Là đích điều hướng của các thẻ thống kê và biểu đồ ở Dashboard:
+   thẻ "đang mượn" → status=DangMuon, thẻ "quá hạn" → status=QuaHan, cột biểu đồ → year + month. *@
+@if (!string.IsNullOrEmpty(flash))
+{
+    <div class="alert alert--ok" role="status">@flash</div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
+
+<h2 class="panel__title panel__title--lg">@Model.Heading <span class="muted small">(@Model.Result.TotalCount khoản mượn)</span></h2>
+
+<div class="toolbar">
+    <form method="get" asp-action="Loans" class="toolbar__form" role="search">
+        <label class="sr-only" for="loan-keyword">Tìm khoản mượn</label>
+        <input id="loan-keyword" class="toolbar__search" name="keyword" type="search" value="@Model.Keyword"
+               placeholder="Tìm theo tên sách / mã bản sao / độc giả..." autocomplete="off" />
+
+        <label class="sr-only" for="loan-status">Trạng thái</label>
+        <select id="loan-status" name="status" class="toolbar__select" data-autosubmit>
+            @foreach (var status in Enum.GetValues<LoanListStatus>())
+            {
+                <option value="@status" selected="@(status == Model.Status)">@DisplayText.LoanListStatusName(status)</option>
+            }
+        </select>
+
+        @if (Model.Year is { } year)
+        {
+            <input type="hidden" name="year" value="@year" />
+        }
+        @if (Model.Month is { } month)
+        {
+            <input type="hidden" name="month" value="@month" />
+        }
+
+        <button type="submit" class="btn btn--outline-muted">Lọc</button>
+        @if (hasFilter)
+        {
+            <a class="btn btn--outline-muted" asp-action="Loans">Xóa lọc</a>
+        }
+    </form>
+
+    <span class="toolbar__spacer"></span>
+
+    <form method="post" asp-action="ExpireHolds"
+          data-confirm="Hủy các lượt giữ chỗ đã quá hạn nhận sách và chuyển bản sao cho người đặt kế tiếp?">
+        <button type="submit" class="btn btn--outline-muted">Giải phóng giữ chỗ quá hạn</button>
+    </form>
+</div>
+
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Mã bản sao</th>
+                <th>Tên sách</th>
+                <th>Độc giả</th>
+                <th>Ngày mượn</th>
+                <th>Hạn trả</th>
+                <th>Ngày trả</th>
+                <th>Trạng thái</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var l in Model.Result.Items)
+            {
+                <tr>
+                    <td class="nowrap">@l.CopyId</td>
+                    <td>@l.BookTitle</td>
+                    <td>
+                        @l.ReaderName
+                        <div class="muted small">
+                            <a asp-controller="Staff" asp-action="Circulation" asp-route-readerCode="@l.ReaderCode">@l.ReaderCode</a>
+                        </div>
+                    </td>
+                    <td class="nowrap">@DisplayText.Date(DateOnly.FromDateTime(l.BorrowedAt))</td>
+                    <td class="nowrap @(l.OverdueDays > 0 ? "text-danger" : "")">@DisplayText.Date(l.DueDate)</td>
+                    <td class="nowrap">@(l.ReturnedDate is { } returned ? DisplayText.Date(returned) : "—")</td>
+                    <td><span class="badge @DisplayText.LoanStateBadge(l.Status, l.OverdueDays)">@DisplayText.LoanStateName(l.Status, l.OverdueDays)</span></td>
+                </tr>
+            }
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="muted center">Không có khoản mượn phù hợp.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<partial name="_Pager" model="Model.Pager" />

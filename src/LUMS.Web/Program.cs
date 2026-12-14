@@ -23,6 +23,9 @@ builder.Services
     .AddCore()
     .AddInfrastructure(builder.Configuration);
 
+// FR-01-05: định kỳ hủy lượt giữ chỗ quá hạn nhận sách và chuyển bản sao cho người đặt kế tiếp.
+builder.Services.AddHostedService<LUMS.Web.Background.ReservationHoldExpiryWorker>();
+
 // Ảnh bìa / ảnh đại diện lưu ở wwwroot/uploads, phục vụ trực tiếp bằng static files (URL /uploads/...).
 builder.Services.Configure<FileStorageOptions>(o =>
 {

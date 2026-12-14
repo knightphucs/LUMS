@@ -116,6 +116,37 @@ public class ReservationService : IReservationService
         await _uow.SaveChangesAsync(ct);
     }
 
+    public async Task<int> ExpireOverdueHoldsAsync(CancellationToken ct = default)
+    {
+        var today = _clock.Today;
+        var expired = await _reservations.GetExpiredHoldsAsync(today, ct);
+        if (expired.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var reservation in expired)
+        {
+            reservation.Status = ReservationStatus.DaHuy;
+            reservation.HoldUntil = null;
+
+            // Bản sao đang giữ cho lượt này chuyển cho người kế tiếp trong hàng chờ, hoặc về "Sẵn sàng".
+            var note = await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, today, ct);
+            await ReservationQueue.RenumberAsync(_reservations, reservation.BookTitleId, ct);
+
+            await _logs.AddAsync(new SystemLog
+            {
+                AccountId = reservation.ReaderId,
+                Action = $"Hết hạn giữ chỗ sách \"{reservation.BookTitle?.Title}\" (quá {Reservation.HoldDays} ngày chưa nhận){note}",
+                RelatedObject = $"Reservation:{reservation.Id}",
+                Timestamp = _clock.Now
+            }, ct);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return expired.Count;
+    }
+
     /// <summary>Kiểm tra quy định đặt trước (FR-01-05); trả về đầu sách và lý do bị chặn (null = được phép).</summary>
     private async Task<(BookTitle Book, string? Reason)> EvaluateAsync(int readerId, int bookTitleId, CancellationToken ct)
     {
