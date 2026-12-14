@@ -42,3 +42,13 @@ public record CreateReservationRequest(int BookTitleId);
 /// <param name="Amount">Số tiền phạt (VND); bỏ trống = phí mặc định theo Quy định.</param>
 /// <param name="Note">Ghi chú (tối đa 500 ký tự).</param>
 public record RecordIncidentApiRequest(string CopyId, FineType Type, decimal? Amount = null, string? Note = null);
+
+/// <summary>Yêu cầu liên kết đặt lại mật khẩu (FR-00-03).</summary>
+/// <param name="Identifier">Email hoặc MSSV / Mã nhân viên.</param>
+public record ForgotPasswordRequest(string Identifier);
+
+/// <summary>Đặt mật khẩu mới bằng token từ liên kết đặt lại (FR-00-03).</summary>
+public record ResetPasswordRequest(string Token, string NewPassword, string ConfirmPassword);
+
+/// <summary>Phản hồi chung cho yêu cầu quên mật khẩu; <c>DemoLink</c> chỉ có khi bật PasswordReset:ShowDemoLink (bản demo chưa có email).</summary>
+public record ForgotPasswordResponse(string Message, string? DemoLink);
