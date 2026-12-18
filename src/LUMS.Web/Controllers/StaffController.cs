@@ -395,9 +395,14 @@ public class StaffController : Controller
             }
         }
 
+        var reservations = preview.Reader is null
+            ? Array.Empty<StaffReservationDto>()
+            : await _reservations.SearchAsync(preview.Reader.Code, activeOnly: true, ct);
+
         return new CirculationViewModel
         {
             ReaderCode = readerCode?.Trim(),
+            ReaderReservations = reservations,
             Reader = preview.Reader,
             Items = preview.Items,
             CanConfirm = preview.CanConfirm,

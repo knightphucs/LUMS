@@ -58,6 +58,18 @@ public sealed class FakeReservationRepository : IReservationRepository
             .OrderBy(r => r.HoldUntil).ThenBy(r => r.Id)
             .ToList());
 
+    public Task<IReadOnlyList<Reservation>> SearchAsync(
+        string? readerCode, bool activeOnly, int take, CancellationToken ct = default)
+    {
+        var code = readerCode?.Trim();
+        return Task.FromResult<IReadOnlyList<Reservation>>(Items
+            .Where(r => string.IsNullOrEmpty(code) || r.Reader.Code == code || r.Reader.Email == code)
+            .Where(r => !activeOnly || r.IsActive)
+            .OrderByDescending(r => r.ReservedAt).ThenByDescending(r => r.Id)
+            .Take(take)
+            .ToList());
+    }
+
     public Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(r => r.Id == id));
 

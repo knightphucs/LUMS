@@ -29,6 +29,18 @@ public record ReservationDto(
     DateTime ReservedAt,
     DateOnly? HoldUntil);
 
+/// <summary>Một lượt đặt trước hiển thị cho Thủ thư (FR-01-05): kèm Độc giả để biết ai đặt.</summary>
+public record StaffReservationDto(
+    int Id,
+    int BookTitleId,
+    string BookTitle,
+    string ReaderCode,
+    string ReaderName,
+    ReservationStatus Status,
+    int QueuePosition,
+    DateTime ReservedAt,
+    DateOnly? HoldUntil);
+
 /// <summary>
 /// Thông tin Độc giả hiện ở quầy Mượn/Trả (FR-02-01) sau khi quét mã thẻ.
 /// <see cref="BlockedReason"/> khác null = không cho mượn thêm (bị khóa, mượn đủ, còn phạt).

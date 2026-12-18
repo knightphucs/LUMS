@@ -32,4 +32,11 @@ public interface IReservationService
     /// Trả về số lượt đã hết hạn.
     /// </summary>
     Task<int> ExpireOverdueHoldsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// FR-01-05 (phía Thủ thư): xem lượt đặt trước của một Độc giả (theo mã thẻ hoặc email) hoặc của mọi Độc giả
+    /// khi <paramref name="readerCode"/> trống. Mới nhất trước, tối đa 100 lượt. Mã không khớp ai → danh sách rỗng.
+    /// </summary>
+    Task<IReadOnlyList<StaffReservationDto>> SearchAsync(
+        string? readerCode, bool activeOnly = true, CancellationToken ct = default);
 }

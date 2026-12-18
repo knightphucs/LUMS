@@ -11,6 +11,9 @@ namespace LUMS.Core.Services;
 /// <summary>Đặt trước sách (UC-01-05 / FR-01-05).</summary>
 public class ReservationService : IReservationService
 {
+    /// <summary>Số lượt tối đa trả về cho Thủ thư mỗi lần xem (giống danh sách phiếu phạt).</summary>
+    private const int SearchLimit = 100;
+
     private readonly IReservationRepository _reservations;
     private readonly IBookRepository _books;
     private readonly ILoanRepository _loans;
@@ -41,6 +44,17 @@ public class ReservationService : IReservationService
     {
         var items = await _reservations.GetActiveByReaderAsync(readerId, ct);
         return items.Select(r => ToDto(r, r.BookTitle.Title)).ToList();
+    }
+
+    public async Task<IReadOnlyList<StaffReservationDto>> SearchAsync(
+        string? readerCode, bool activeOnly = true, CancellationToken ct = default)
+    {
+        var items = await _reservations.SearchAsync(readerCode?.Trim(), activeOnly, SearchLimit, ct);
+        return items
+            .Select(r => new StaffReservationDto(
+                r.Id, r.BookTitleId, r.BookTitle.Title, r.Reader.Code, r.Reader.FullName,
+                r.Status, r.QueuePosition, r.ReservedAt, r.HoldUntil))
+            .ToList();
     }
 
     public async Task<string?> GetReserveBlockedReasonAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>
