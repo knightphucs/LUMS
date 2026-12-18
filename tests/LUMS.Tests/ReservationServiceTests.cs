@@ -55,6 +55,67 @@ public class ReservationServiceTests
         return r;
     }
 
+    // ===================== SearchAsync (Thủ thư xem đặt trước) =====================
+
+    private Reservation AddReservationFor(Account reader, int id, int bookId, ReservationStatus status, int minutesAgo)
+    {
+        var r = AddReservation(id, reader.Id, bookId, status, minutesAgo: minutesAgo);
+        r.Reader = reader;
+        return r;
+    }
+
+    private static Account Reader(int id, string code) =>
+        new() { Id = id, Code = code, Email = $"{code}@sinhvien.edu.vn", FullName = $"Độc giả {code}" };
+
+    [Fact]
+    public async Task SearchAsync_ByReaderCode_ReturnsOnlyThatReadersActiveReservations_NewestFirst()
+    {
+        var a = Reader(ReaderId, "22300123");
+        var b = Reader(OtherReaderId, "22300456");
+        AddReservationFor(a, 1, 1, ReservationStatus.DangCho, minutesAgo: 120);
+        AddReservationFor(a, 2, 2, ReservationStatus.SanSangNhanSach, minutesAgo: 30);
+        AddReservationFor(a, 3, 3, ReservationStatus.DaHuy, minutesAgo: 10);
+        AddReservationFor(b, 4, 1, ReservationStatus.DangCho, minutesAgo: 5);
+
+        var result = await CreateSut().SearchAsync("22300123");
+
+        Assert.Equal(new[] { 2, 1 }, result.Select(r => r.Id));
+        Assert.All(result, r => Assert.Equal("22300123", r.ReaderCode));
+    }
+
+    [Fact]
+    public async Task SearchAsync_ByEmail_Matches()
+    {
+        var a = Reader(ReaderId, "22300123");
+        AddReservationFor(a, 1, 1, ReservationStatus.DangCho, minutesAgo: 10);
+
+        var result = await CreateSut().SearchAsync("22300123@sinhvien.edu.vn");
+
+        Assert.Single(result);
+    }
+
+    [Fact]
+    public async Task SearchAsync_ActiveOnlyFalse_IncludesCancelledAndCompleted()
+    {
+        var a = Reader(ReaderId, "22300123");
+        AddReservationFor(a, 1, 1, ReservationStatus.DaHuy, minutesAgo: 20);
+        AddReservationFor(a, 2, 2, ReservationStatus.DaHoanTat, minutesAgo: 10);
+
+        Assert.Empty(await CreateSut().SearchAsync("22300123"));
+        Assert.Equal(2, (await CreateSut().SearchAsync("22300123", activeOnly: false)).Count);
+    }
+
+    [Fact]
+    public async Task SearchAsync_BlankCode_ReturnsEveryReader_UnknownCode_ReturnsEmpty()
+    {
+        AddReservationFor(Reader(ReaderId, "22300123"), 1, 1, ReservationStatus.DangCho, minutesAgo: 20);
+        AddReservationFor(Reader(OtherReaderId, "22300456"), 2, 1, ReservationStatus.DangCho, minutesAgo: 10);
+
+        Assert.Equal(2, (await CreateSut().SearchAsync(null)).Count);
+        Assert.Equal(2, (await CreateSut().SearchAsync("  ")).Count);
+        Assert.Empty(await CreateSut().SearchAsync("khong-ton-tai"));
+    }
+
     // ===================== ReserveAsync =====================
 
     [Fact]

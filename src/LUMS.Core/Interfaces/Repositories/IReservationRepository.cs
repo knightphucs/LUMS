@@ -38,4 +38,12 @@ public interface IReservationRepository : IRepository<Reservation>
     /// để chuyển "Đã hủy" và nhả bản sao đang giữ (FR-01-05).
     /// </summary>
     Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lượt đặt trước kèm Độc giả và đầu sách (không tracking), mới nhất trước, tối đa <paramref name="take"/> lượt.
+    /// <paramref name="readerCode"/> khớp mã thẻ hoặc email; null/trống = mọi Độc giả.
+    /// <paramref name="activeOnly"/> = chỉ lượt còn hiệu lực (Đang chờ / Sẵn sàng nhận sách) — FR-01-05.
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> SearchAsync(
+        string? readerCode, bool activeOnly, int take, CancellationToken ct = default);
 }

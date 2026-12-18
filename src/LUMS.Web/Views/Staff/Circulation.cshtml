@@ -58,6 +58,29 @@
                 }
             </dl>
 
+            @* FR-01-05: sách Độc giả đang đặt trước — "Sẵn sàng nhận sách" nghĩa là có bản sao đang giữ cho họ. *@
+            <h3 class="circ__step">Sách đã đặt trước (@Model.ReaderReservations.Count)</h3>
+            @if (Model.ReaderReservations.Count == 0)
+            {
+                <p class="circ__meta">Độc giả chưa đặt trước cuốn nào.</p>
+            }
+            else
+            {
+                <ul class="plain-list">
+                    @foreach (var r in Model.ReaderReservations)
+                    {
+                        <li>
+                            @r.BookTitle
+                            <span class="badge @DisplayText.ReservationBadge(r.Status)">@DisplayText.ReservationName(r.Status, r.QueuePosition)</span>
+                            @if (r.Status == ReservationStatus.SanSangNhanSach && r.HoldUntil is { } until)
+                            {
+                                <div class="muted small">Giữ đến @DisplayText.Date(until)</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+
             @if (!reader.CanBorrow)
             {
                 <div class="alert alert--danger circ__alert" role="alert"><strong>Không thể mượn:</strong> @reader.BlockedReason</div>

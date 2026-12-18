@@ -26,6 +26,9 @@ public class CirculationViewModel
     /// <summary>Sách đang mượn của Độc giả — chỉ có khi bấm "Kiểm tra quá hạn".</summary>
     public IReadOnlyList<LoanDto>? ReaderLoans { get; init; }
 
+    /// <summary>Lượt đặt trước còn hiệu lực của Độc giả đã quét thẻ (FR-01-05) — để Thủ thư biết sách nào đang chờ họ.</summary>
+    public IReadOnlyList<StaffReservationDto> ReaderReservations { get; init; } = Array.Empty<StaffReservationDto>();
+
     /// <summary>Biên lai của giao dịch vừa xác nhận (để xem và "In biên lai").</summary>
     public CirculationReceipt? Receipt { get; init; }
 

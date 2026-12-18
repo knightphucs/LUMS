@@ -119,6 +119,34 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
+    // Danh sách cho Thủ thư: kèm Độc giả + đầu sách, không tracking, mới nhất trước (FR-01-05).
+    public async Task<IReadOnlyList<Reservation>> SearchAsync(
+        string? readerCode, bool activeOnly, int take, CancellationToken ct = default)
+    {
+        var query = Db.Reservations.AsNoTracking()
+            .Include(r => r.Reader)
+            .Include(r => r.BookTitle)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(readerCode))
+        {
+            var code = readerCode.Trim();
+            query = query.Where(r => r.Reader.Code == code || r.Reader.Email == code);
+        }
+
+        if (activeOnly)
+        {
+            query = query.Where(r => r.Status == ReservationStatus.DangCho
+                                     || r.Status == ReservationStatus.SanSangNhanSach);
+        }
+
+        return await query
+            .OrderByDescending(r => r.ReservedAt)
+            .ThenByDescending(r => r.Id)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
     // Lượt "Sẵn sàng nhận sách" đã quá hạn giữ chỗ, kèm đầu sách (có tracking) để hết hạn.
     public async Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default)
     {
