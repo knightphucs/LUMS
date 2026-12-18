@@ -37,20 +37,24 @@ public sealed class AccountService(
             errors[nameof(request.Password)] = "Mật khẩu phải có từ 8 đến 128 ký tự.";
         EnsureValid(errors);
 
-        var account = new Account
-        {
-            FullName = request.FullName!.Trim(),
-            Email = request.Email!.Trim().ToLowerInvariant(),
-            Code = request.Code!.Trim(),
-            PasswordHash = hasher.Hash(request.Password!),
-            Role = request.Role!.Value,
-            Status = request.Status!.Value,
-            ReaderType = request.Role == Role.DocGia ? request.ReaderType : null,
-            CreatedAt = clock.Now
-        };
+        var passwordHash = hasher.Hash(request.Password!);
 
         return uow.ExecuteSerializableAsync(async () =>
         {
+            // Tạo đối tượng mới trong mỗi lần chạy: khi lỗi tạm thời được thử lại (NFR-04),
+            // đối tượng cũ có thể đã mang Id của lần insert bị rollback.
+            var account = new Account
+            {
+                FullName = request.FullName!.Trim(),
+                Email = request.Email!.Trim().ToLowerInvariant(),
+                Code = request.Code!.Trim(),
+                PasswordHash = passwordHash,
+                Role = request.Role!.Value,
+                Status = request.Status!.Value,
+                ReaderType = request.Role == Role.DocGia ? request.ReaderType : null,
+                CreatedAt = clock.Now
+            };
+
             await RequireActiveAdminAsync(adminId, ct);
             await EnsureUniqueAsync(account.Email, account.Code, null, ct);
             await accounts.AddAsync(account, ct);

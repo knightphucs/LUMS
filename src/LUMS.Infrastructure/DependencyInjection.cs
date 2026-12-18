@@ -20,7 +20,10 @@ public static class DependencyInjection
                 "Chưa cấu hình ConnectionStrings:LumsDb. Xem README (mục 'Chạy dự án') để cấu hình SQL Server.");
         }
 
-        services.AddDbContext<LumsDbContext>(options => options.UseSqlServer(connectionString));
+        // NFR-04: tự thử lại khi SQL Server gặp lỗi tạm thời (tối đa 3 lần, chờ tối đa 5 giây mỗi lần).
+        // Transaction tự mở phải đi qua execution strategy: xem UnitOfWork.ExecuteSerializableAsync.
+        services.AddDbContext<LumsDbContext>(options => options.UseSqlServer(connectionString,
+            sql => sql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null)));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddScoped<IBookRepository, BookRepository>();

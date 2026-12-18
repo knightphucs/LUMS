@@ -18,25 +18,45 @@ public class UnitOfWork : IUnitOfWork
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 
+    // NFR-04: transaction tự mở phải chạy trong execution strategy (EnableRetryOnFailure),
+    // để khi lỗi tạm thời (mất kết nối, deadlock 1205, ...) cả khối được chạy lại từ đầu.
     public async Task<T> ExecuteSerializableAsync<T>(Func<Task<T>> operation, CancellationToken ct = default)
     {
-        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var strategy = _db.Database.CreateExecutionStrategy();
         try
         {
-            var result = await operation();
-            await transaction.CommitAsync(ct);
-            return result;
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                try
+                {
+                    var result = await operation();
+                    await transaction.CommitAsync(ct);
+                    return result;
+                }
+                catch
+                {
+                    // Bỏ thay đổi dở dang để lần thử lại (hoặc yêu cầu sau) đọc dữ liệu mới.
+                    _db.ChangeTracker.Clear();
+                    throw;
+                }
+            });
         }
-        catch (Exception ex) when (ex is SqlException { Number: 1205 } or
-                                      DbUpdateException { InnerException: SqlException { Number: 1205 } })
+        catch (Exception ex) when (IsDeadlock(ex))
         {
-            _db.ChangeTracker.Clear();
             throw new DomainException("Dữ liệu đang được cập nhật ở yêu cầu khác. Vui lòng tải lại và thử lại.");
         }
-        catch
+    }
+
+    // Deadlock còn lại sau khi hết lượt thử: lỗi gốc nằm trong RetryLimitExceededException hoặc DbUpdateException.
+    private static bool IsDeadlock(Exception? ex)
+    {
+        for (; ex is not null; ex = ex.InnerException)
         {
-            _db.ChangeTracker.Clear();
-            throw;
+            if (ex is SqlException { Number: 1205 })
+                return true;
         }
+
+        return false;
     }
 }
