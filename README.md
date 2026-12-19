@@ -3,7 +3,7 @@
 Dự án mẫu để **demo mã nguồn** cho môn *Phát triển dự án phần mềm* — Nhóm 14.
 Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC · 4 pattern: MVC, Repository, Dependency Injection, Dependency Inversion**.
 
-> **Trạng thái:** đã build và chạy thử trên .NET 8 + SQL Server 2022 (Docker): `dotnet build` không lỗi/không cảnh báo, `dotnet test` đạt 179/179 (sau khi thêm tải ảnh). Vẫn nên chạy lại `dotnet build` và `dotnet test` (mục 2) trên máy demo trước buổi trình bày.
+> **Trạng thái kiểm tra cục bộ (19/12/2026):** `dotnet test` đạt **334/334, 0 lỗi, 0 bỏ qua** trên nhánh tài liệu `chore/docs-final-hao`. Cần chạy lại `dotnet build` và `dotnet test` trên máy demo trước buổi trình bày; cấu hình SQL và dữ liệu demo phụ thuộc môi trường chạy.
 
 ---
 
@@ -12,8 +12,8 @@ Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC �
 | Hạng mục (yêu cầu của cô) | Nằm ở đâu |
 |---|---|
 | **Layout** theo wireframe Figma | `src/LUMS.Web/Views/Shared/` — 4 layout: `_PublicLayout`, `_ReaderLayout` (lồng trong Public), `_StaffLayout`, `_AuthLayout`; CSS tại `wwwroot/css/site.css` (token màu/Inter/lưới 8pt lấy từ Figma và chuyên đề UI/UX) |
-| **Màn hình** | Landing `/` · OPAC `/Books` · Chi tiết sách `/Books/Details/{id}` · Đăng nhập `/Account/Login` · 403 · Sách đang mượn `/Reader/MyLoans` · Lịch sử mượn `/Reader/History` · Đặt trước `/Reader/Reservations` · Dashboard Admin `/Admin/Dashboard` · Quản lý tài khoản `/Admin/Accounts` · Nhật ký hệ thống `/Admin/SystemLog` · Quản lý kho sách `/Staff/Books` · Mượn/Trả tại quầy `/Staff/Circulation` · Danh sách khoản mượn `/Staff/Loans` · Phiếu phạt `/Staff/Fines` · thanh tab di động (≤ 768px) |
-| **Controller trang web** | `src/LUMS.Web/Controllers/` — `Home`, `Books`, `Account`, `Reader`, `Staff`, `Admin`; ViewModel ở `Models/`, View ở `Views/<Controller>/<Action>.cshtml` |
+| **Màn hình** | Landing `/` · OPAC `/Books` · Chi tiết sách `/Books/Details/{id}` · Đăng nhập `/Account/Login` · Đăng ký `/Account/Register` · Quên/đặt lại mật khẩu `/Account/ForgotPassword`, `/Account/ResetPassword` · 403 · Sách đang mượn `/Reader/MyLoans` · Lịch sử mượn `/Reader/History` · Đặt trước `/Reader/Reservations` · Dashboard Admin `/Admin/Dashboard` · Quản lý tài khoản `/Admin/Accounts` · Nhật ký hệ thống `/Admin/SystemLog` · Quản lý kho sách `/Staff/Books` · Mượn/Trả tại quầy `/Staff/Circulation` · Danh sách khoản mượn `/Staff/Loans` · Phiếu phạt `/Staff/Fines` · thanh tab di động (≤ 768px) |
+| **Controller trang web** | `src/LUMS.Web/Controllers/` — `Home`, `Books`, `Account`, `PasswordReset`, `Reader`, `Staff`, `Admin`; ViewModel ở `Models/`, View ở `Views/<Controller>/<Action>.cshtml` |
 | **API (REST)** | `src/LUMS.Web/Controllers/Api/` — tài liệu Swagger tại `/swagger` (chỉ bật ở môi trường Development, không có link trên giao diện) |
 | **CSDL SQL Server** | `src/LUMS.Infrastructure/Data/` — ánh xạ đúng tên bảng/cột trong ERD (Chuyên đề 2), dữ liệu mẫu ở `DbSeeder.cs` |
 | **Nghiệp vụ** | `src/LUMS.Core/` — Entity, Service, interface Repository (không phụ thuộc EF Core/ASP.NET) |
@@ -28,8 +28,21 @@ Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC �
 | GET | `/api/books/filters` | Công khai | UC-01-01 |
 | GET | `/api/loans/mine` | Độc giả | UC-01-03 |
 | POST | `/api/loans/{id}/renew` | Độc giả (cần header `X-CSRF-TOKEN`) | UC-01-04 |
+| POST | `/api/auth/forgot-password` | Công khai (cần CSRF) | UC-00-03 |
+| POST | `/api/auth/reset-password` | Công khai (cần CSRF) | UC-00-03 |
+| GET | `/api/staff/books/export?keyword=&category=&inStock=` | Thủ thư, Admin | FR-02-05 |
 
-Mã lỗi: `409` vi phạm quy tắc nghiệp vụ (quá hạn / có người đặt trước), `404` không tìm thấy, `403` sai chủ sở hữu hoặc sai vai trò, `401` chưa đăng nhập. Nội dung lỗi theo chuẩn ProblemDetails (RFC 7807).
+Các endpoint đăng ký, quản lý tài khoản, nhật ký và đặt trước được tổ chức trong `Controllers/Api/`; xem route attribute trong từng controller hoặc Swagger ở Development để biết đầy đủ tham số hiện hành.
+
+Mã lỗi: `409` vi phạm quy tắc nghiệp vụ (quá hạn / có người đặt trước hoặc không có dữ liệu xuất theo bộ lọc), `404` không tìm thấy, `403` sai chủ sở hữu hoặc sai vai trò, `401` chưa đăng nhập. Nội dung lỗi theo chuẩn ProblemDetails (RFC 7807).
+
+### Chức năng đã hoàn thiện trên main
+
+- **Đăng ký (UC-00-02):** độc giả tạo tài khoản ở `/Account/Register`; tài khoản mới ở trạng thái chờ xác nhận và được Admin duyệt trước khi sử dụng.
+- **Quên mật khẩu (UC-00-03):** `/Account/ForgotPassword` và `/Account/ResetPassword`; token Data Protection hết hạn sau 30 phút và chỉ dùng một lần. Môi trường demo Development hiển thị liên kết đặt lại trên màn hình thay vì gửi email thật.
+- **Xuất Excel kiểm kê (FR-02-05):** Thủ thư/Admin xuất danh sách sách theo bộ lọc tại `/Staff/Books`; file XLSX dùng ClosedXML và xử lý trung hòa nội dung có thể bị hiểu là công thức.
+- **Dashboard và quản trị:** Dashboard có thẻ thống kê, biểu đồ 8 tháng, liên kết tới danh sách chi tiết; Admin quản lý tài khoản và nhật ký hệ thống.
+- **Đặt trước tại quầy (FR-01-05):** khi tra cứu mã độc giả ở `/Staff/Circulation`, Thủ thư xem các lượt đặt trước, trạng thái và hạn nhận sách của độc giả.
 
 ### Đã có sau Sprint 2
 
@@ -65,8 +78,8 @@ dotnet test
 dotnet run --project src/LUMS.Web --launch-profile http
 ```
 
-Mở <http://localhost:5080>. Lần chạy đầu ở môi trường Development, ứng dụng **tự tạo CSDL `LUMS_Demo` và nạp dữ liệu mẫu** (`Database:AutoCreateAndSeed = true` trong `appsettings.Development.json`).
-Dùng SQL Server khác? Sửa `ConnectionStrings:LumsDb` trong `src/LUMS.Web/appsettings.Development.json`.
+Mở <http://localhost:5080>. Ở môi trường Development, khi `Database:AutoCreateAndSeed = true` trong `appsettings.Development.json`, ứng dụng tự áp migration và nạp dữ liệu mẫu. Tên database được lấy từ catalog trong `ConnectionStrings:LumsDb`.
+Dùng SQL Server khác? Cấu hình `ConnectionStrings:LumsDb` trong `src/LUMS.Web/appsettings.Development.json`; không commit connection string hoặc mật khẩu máy cá nhân.
 
 Nếu dùng .NET SDK khác 8.0 (9, 10…): đổi `TargetFramework` trong `Directory.Build.props`.
 
@@ -82,10 +95,11 @@ Nếu dùng .NET SDK khác 8.0 (9, 10…): đổi `TargetFramework` trong `Direc
 
 1. `/` → gõ từ khóa ở ô tìm nhanh → OPAC có lọc theo thể loại/tác giả/tình trạng, phân trang, huy hiệu Còn sách / Sắp hết / Hết sách.
 2. Mở một sách → tab *Bản sao có sẵn*.
-3. Đăng nhập Độc giả → *Sách đang mượn* có 3 trạng thái: **gia hạn được**, **bị chặn vì có người đặt trước**, **quá hạn (có tiền phạt)**. Bấm *Gia hạn* → gọi `POST /api/loans/{id}/renew`.
+3. Thử đăng ký tài khoản mới (tài khoản chờ xác nhận), sau đó đăng nhập Độc giả → *Sách đang mượn* có 3 trạng thái: **gia hạn được**, **bị chặn vì có người đặt trước**, **quá hạn (có tiền phạt)**. Bấm *Gia hạn* → gọi `POST /api/loans/{id}/renew`.
 4. Gõ thẳng `/swagger` trên thanh địa chỉ (chỉ có ở Development) → thử `GET /api/books` và `POST /api/loans/{id}/renew` (Swagger tự gắn token CSRF).
 5. Đăng nhập Admin → Dashboard; đổi *Số ngày mượn tối đa* → *Lưu cấu hình* → dòng mới xuất hiện ở *Nhật ký hệ thống*.
-6. Vào `/Admin/Dashboard` bằng tài khoản Độc giả hoặc Thủ thư → trang **403**.
+6. Đăng nhập Thủ thư → `/Staff/Circulation`, nhập mã độc giả để xem các lượt đặt trước của người đó; thử các luồng mượn/trả bằng dữ liệu demo.
+7. Đăng nhập Admin → `/Admin/Accounts` để duyệt/khóa/mở khóa tài khoản; xem `/Admin/SystemLog`. Vào `/Admin/Dashboard` bằng tài khoản Độc giả hoặc Thủ thư → trang **403**.
 
 ---
 
@@ -130,6 +144,7 @@ LUMS-Demo/
 │  │  ├─ LoanDtos.cs                        LoanDto, RenewLoanResult, ReservationDto
 │  │  ├─ AdminDtos.cs                       AdminDashboardDto, PolicyDto, UpdatePolicyRequest…
 │  │  ├─ AuthDtos.cs                        LoginResult, AuthenticatedUser
+│  │  ├─ ExportDtos.cs                       dữ liệu xuất Excel kiểm kê
 │  │  ├─ ProfileDtos.cs                     ProfileDto (trang Hồ sơ của tôi)
 │  │  └─ ImageUpload.cs                     ảnh tải lên (Stream + kích thước), không phụ thuộc ASP.NET
 │  ├─ Interfaces/                        ← TẤT CẢ interface của Core (Dependency Inversion) — cài đặt nằm ở Infrastructure / Services
@@ -137,6 +152,8 @@ LUMS-Demo/
 │  │  │  ├─ IClock.cs
 │  │  │  ├─ IFileStorage.cs                lưu/xóa file tải lên (ảnh bìa, ảnh đại diện)
 │  │  │  ├─ IPasswordHasher.cs
+│  │  │  ├─ IPasswordResetTokenProtector.cs
+│  │  │  ├─ IBookInventoryExporter.cs
 │  │  │  └─ IUnitOfWork.cs
 │  │  ├─ Repositories/                   ← interface Repository (cài đặt: Infrastructure/Repositories)
 │  │  │  ├─ IRepository.cs                  interface chung: GetById / Add / Update / Remove
@@ -154,7 +171,9 @@ LUMS-Demo/
 │  │     ├─ IReservationService.cs
 │  │     ├─ IPolicyService.cs
 │  │     ├─ IDashboardService.cs
-│  │     └─ IProfileService.cs
+│  │     ├─ IProfileService.cs
+│  │     ├─ IPasswordResetService.cs
+│  │     └─ IInventoryExportService.cs
 │  └─ Services/                          ← nghiệp vụ theo use case (lớp cài đặt)
 │     ├─ AuthService.cs                     UC-00-01 Đăng nhập
 │     ├─ BookService.cs                     UC-01-01/02 Tra cứu, chi tiết sách
@@ -164,7 +183,9 @@ LUMS-Demo/
 │     ├─ DashboardService.cs                UC-03-03/04 Thống kê, nhật ký
 │     ├─ ProfileService.cs                  Hồ sơ của tôi: xem thông tin, đổi/gỡ ảnh đại diện
 │     ├─ ImageValidator.cs                  kiểm tra ảnh: JPG/PNG/WebP theo chữ ký file, tối đa 2 MB
-│     └─ ImageReplacer.cs                   đổi/gỡ ảnh theo thứ tự an toàn (lưu file → DB → xóa file cũ)
+│     ├─ ImageReplacer.cs                   đổi/gỡ ảnh theo thứ tự an toàn (lưu file → DB → xóa file cũ)
+│     ├─ PasswordResetService.cs            UC-00-03 Quên/đặt lại mật khẩu
+│     └─ InventoryExportService.cs          FR-02-05 Xuất Excel kiểm kê
 │
 ├─ src/LUMS.Infrastructure/              ← cài đặt các interface của Core bằng EF Core + SQL Server
 │  ├─ DependencyInjection.cs                AddInfrastructure(): đăng ký DbContext, Repository, UnitOfWork, IClock, IPasswordHasher
@@ -193,7 +214,9 @@ LUMS-Demo/
 │     ├─ UnitOfWork.cs                      IUnitOfWork → DbContext.SaveChangesAsync (một giao dịch)
 │     ├─ SystemClock.cs                     IClock → giờ hệ thống
 │     ├─ IdentityPasswordHasher.cs          IPasswordHasher → băm mật khẩu của ASP.NET Identity
-│     └─ LocalFileStorage.cs                IFileStorage → lưu file vào wwwroot/uploads (tên ngẫu nhiên)
+│     ├─ LocalFileStorage.cs                IFileStorage → lưu file vào wwwroot/uploads (tên ngẫu nhiên)
+│     ├─ DataProtectionResetTokenProtector.cs bảo vệ token đặt lại mật khẩu
+│     └─ BookInventoryExcelExporter.cs      tạo file XLSX bằng ClosedXML
 │
 ├─ src/LUMS.Web/                         ← CONTROLLER + VIEW + ViewModel + composition root
 │  ├─ Program.cs                            cấu hình MVC, cookie auth, CSRF, Swagger (chỉ Development), seed CSDL
@@ -202,7 +225,8 @@ LUMS-Demo/
 │  ├─ Controllers/                       ← CONTROLLER trang web (trả về HTML)
 │  │  ├─ HomeController.cs                  /, /Error
 │  │  ├─ BooksController.cs                 /Books, /Books/Details/{id}
-│  │  ├─ AccountController.cs               /Account/Login, /Account/Logout, /Account/Forbidden
+│  │  ├─ AccountController.cs                  /Account/Login, /Account/Register, /Account/Logout, /Account/Forbidden
+│  │  ├─ PasswordResetController.cs            /Account/ForgotPassword, /Account/ResetPassword
 │  │  ├─ ReaderController.cs                /Reader/MyLoans                              [Độc giả]
 │  │  ├─ ProfileController.cs               /Profile, POST /Profile/Avatar, /Profile/RemoveAvatar [mọi vai trò]
 │  │  ├─ StaffController.cs                 /Staff/Books                                 [Thủ thư, Admin]
@@ -210,13 +234,21 @@ LUMS-Demo/
 │  │  └─ Api/                            ← REST API (trả về JSON)
 │  │     ├─ ApiExceptionFilterAttribute.cs  exception nghiệp vụ → ProblemDetails 409/404/403
 │  │     ├─ BooksApiController.cs           /api/books…
-│  │     └─ LoansApiController.cs           /api/loans/mine, /api/loans/{id}/renew   [Độc giả]
+│  │     ├─ LoansApiController.cs              /api/loans/mine, /api/loans/{id}/renew   [Độc giả]
+│  │     ├─ PasswordResetApiController.cs      /api/auth/forgot-password, reset-password
+│  │     ├─ AdminAccountsApiController.cs      API quản lý tài khoản [Admin]
+│  │     ├─ AdminApiController.cs              API Dashboard, SystemLog, policy [Admin]
+│  │     ├─ StaffBooksApiController.cs         API sách và xuất Excel [Thủ thư, Admin]
+│  │     ├─ StaffLoansApiController.cs         API danh sách khoản mượn [Thủ thư, Admin]
+│  │     └─ StaffReservationsApiController.cs  API đặt trước tại quầy [Thủ thư, Admin]
 │  ├─ Models/                            ← ViewModel: dữ liệu đã gom sẵn cho từng View
 │  │  ├─ ErrorViewModel.cs                  Home/Error
 │  │  ├─ BookSearchViewModel.cs             Books/Index và Staff/Books
 │  │  ├─ BookFiltersViewModel.cs            View Component BookFilters
 │  │  ├─ PagerViewModel.cs                  partial _Pager
 │  │  ├─ LoginViewModel.cs                  Account/Login (có kiểm tra dữ liệu nhập)
+│  │  ├─ RegisterViewModel.cs                  Account/Register
+│  │  ├─ ForgotPasswordViewModel.cs            PasswordReset/ForgotPassword
 │  │  ├─ MyLoansViewModel.cs                Reader/MyLoans
 │  │  ├─ DashboardViewModel.cs              Admin/Dashboard
 │  │  └─ PolicyForm.cs                      form cấu hình quy định trên Dashboard
@@ -228,10 +260,11 @@ LUMS-Demo/
 │  │  ├─ _ViewStart.cshtml                  layout mặc định: _PublicLayout
 │  │  ├─ Home/        Index.cshtml, Error.cshtml
 │  │  ├─ Books/       Index.cshtml, Details.cshtml
-│  │  ├─ Account/     Login.cshtml, Forbidden.cshtml, _ViewStart.cshtml (→ _AuthLayout)
-│  │  ├─ Reader/      MyLoans.cshtml, _ViewStart.cshtml (→ _ReaderLayout)
-│  │  ├─ Staff/       Books.cshtml, _BookDialog.cshtml (partial riêng của trang), _ViewStart.cshtml (→ _StaffLayout)
-│  │  ├─ Admin/       Dashboard.cshtml, _ViewStart.cshtml (→ _StaffLayout)
+│  │  ├─ PasswordReset/ ForgotPassword.cshtml, ResetPassword.cshtml, _ViewStart.cshtml
+│  │  ├─ Account/     Login.cshtml, Register.cshtml, Forbidden.cshtml, _ViewStart.cshtml (→ _AuthLayout)
+│  │  ├─ Reader/      MyLoans.cshtml, History.cshtml, Reservations.cshtml, Favorites.cshtml, _ViewStart.cshtml (→ _ReaderLayout)
+│  │  ├─ Staff/       Books.cshtml, Circulation.cshtml, Loans.cshtml, Fines.cshtml, _BookDialog.cshtml, _ViewStart.cshtml (→ _StaffLayout)
+│  │  ├─ Admin/       Dashboard.cshtml, Accounts.cshtml, SystemLog.cshtml, _ViewStart.cshtml (→ _StaffLayout)
 │  │  │               + partial riêng của Dashboard: _StatRow, _MonthlyChart, _RecentAccounts, _PolicyForm, _SystemLog
 │  │  └─ Shared/                         ← dùng chung cho nhiều trang
 │  │     ├─ _Head.cshtml                    phần <head> dùng chung cho cả 3 layout (title, font, CSS)
@@ -291,7 +324,8 @@ Luồng một request: URL `/{controller}/{action}/{id?}` (VD `/Books/Details/3`
 |---|---|---|
 | `/` | `Home.Index` | Công khai |
 | `/Books`, `/Books/Details/{id}` | `Books.Index`, `Books.Details` | Công khai |
-| `/Account/Login`, `/Account/Logout`, `/Account/Forbidden` | `Account.*` | Công khai |
+| `/Account/Login`, `/Account/Register`, `/Account/Logout`, `/Account/Forbidden` | `Account.*` | Công khai |
+| `/Account/ForgotPassword`, `/Account/ResetPassword` | `PasswordReset.*` | Công khai |
 | `/Reader/MyLoans`, `/Reader/History`, `/Reader/Reservations` | `Reader.MyLoans`, `Reader.History`, `Reader.Reservations` | Độc giả |
 | `/Staff/Books` | `Staff.Books` | Thủ thư, Admin |
 | `/Staff/Circulation`, `POST /Staff/Circulation/CheckIn` | `Staff.Circulation`, `Staff.CheckIn` | Thủ thư, Admin |
@@ -302,8 +336,7 @@ Luồng một request: URL `/{controller}/{action}/{id?}` (VD `/Books/Details/3`
 | `/Admin/Dashboard`, `POST /Admin/SavePolicy` | `Admin.Dashboard`, `Admin.SavePolicy` | Admin |
 | `/Admin/Accounts` (tạo, sửa, khóa, mở khóa, duyệt) | `Admin.Accounts`, `CreateAccount`, `UpdateAccount`, `LockAccount`, `UnlockAccount`, `ApproveAccount` | Admin |
 | `/Admin/SystemLog` | `Admin.SystemLog` | Admin |
-| `/Staff/ExportBooks` *(nhánh `feature/FR-02-05-excel-phuc`, chờ merge)* | `Staff.ExportBooks` | Thủ thư, Admin |
-| `/Account/ForgotPassword`, `/Account/ResetPassword` *(nhánh `feature/FR-00-03-forgot-password-phuc`, chờ merge)* | `PasswordReset.*` | Công khai |
+| `/Staff/ExportBooks` | `Staff.ExportBooks` | Thủ thư, Admin |
 
 ### 3.2 Bốn pattern
 
@@ -329,40 +362,50 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 | Mã | Nội dung | Hiện thực |
 |---|---|---|
 | UC-00-01 | Đăng nhập | `AuthService`, `Account/Login` |
+| UC-00-02 | Đăng ký | `Account/Register`, `RegisterViewModel`, `AccountService`; tài khoản mới chờ Admin xác nhận |
+| UC-00-03 | Quên/đặt lại mật khẩu | `PasswordResetService`, `PasswordResetController`, Data Protection token 30 phút, dùng một lần; demo Development hiển thị liên kết thay email |
 | UC-00-06 | Đăng xuất | `Account/Logout` (chỉ nhận POST + token CSRF) |
 | UC-00-07 | RBAC, trang 403 | `[Authorize(Roles = AppRoles.Reader / Staff / Admin)]` trên Controller (`Security/AppRoles.cs`), `Account/Forbidden` |
 | UC-01-01 / 02 | Tra cứu / chi tiết sách | `BookService`, `/Books`, `/api/books` |
 | UC-01-03 | Xem sách đang mượn | `LoanService.GetActiveLoansAsync`, `/Reader/MyLoans` |
 | UC-01-04 | Gia hạn trực tuyến | `Loan.Renew`, `LoanService.RenewAsync`, `POST /api/loans/{id}/renew` |
-| UC-01-05 | Đặt trước, giữ chỗ, hết hạn giữ chỗ | `ReservationService`, `ReservationHoldExpiryWorker` (tự giải phóng), `/Reader/Reservations` |
+| UC-01-05 / FR-01-05 | Đặt trước, giữ chỗ, hết hạn giữ chỗ; Thủ thư xem lượt đặt trước của độc giả tại quầy | `ReservationService`, `ReservationHoldExpiryWorker`, `/Reader/Reservations`, `StaffController` và `Views/Staff/Circulation.cshtml` (PR #45) |
 | FR-01-03 | Lịch sử mượn của Độc giả | `LoanService.GetHistoryAsync`, `/Reader/History` |
 | UC-02-01 / 02 | Mượn/trả tại quầy | `/Staff/Circulation`, `StaffCirculationApiController` |
 | FR-02-01 | Danh sách khoản mượn cho Thủ thư (lọc, phân trang) | `LoanService.SearchLoansAsync`, `/Staff/Loans` |
 | UC-02-03 / 04 | Phiếu phạt, thanh toán | `FineService`, `/Staff/Fines` |
-| UC-02-05 | Biên lai PDF (đã merge) / xuất Excel kiểm kê *(nhánh riêng, chờ merge)* | QuestPDF; `InventoryExportService`, `BookInventoryExcelExporter` (ClosedXML) |
-| UC-00-03 | Quên mật khẩu *(nhánh riêng, chờ merge)* | `PasswordResetService`, `DataProtectionResetTokenProtector`, token 30 phút dùng một lần |
+| UC-02-05 / FR-02-05 | Biên lai PDF và xuất Excel kiểm kê | QuestPDF; `InventoryExportService`, `BookInventoryExcelExporter` (ClosedXML), `SpreadsheetText.Neutralize`, `/Staff/ExportBooks` và API export |
 | (ngoài SRS) | Sách yêu thích: nút ở trang chi tiết sách + `/Reader/Favorites`; API `/api/favorites`; bảng `YEU_THICH` (migration `AddFavorites`) | `FavoriteService`, `FavoriteRepository` |
 | UC-03-01 | Quản lý tài khoản | `AccountService`, `/Admin/Accounts` |
 | UC-03-02 | Cấu hình quy định | `PolicyService`, form ở Dashboard (mỗi lần lưu thêm một dòng mới → giữ lịch sử) |
-| UC-03-03 | Thống kê Dashboard (thẻ, biểu đồ, bảng đều dẫn tới trang chi tiết) | `DashboardService`, `Views/Admin/Dashboard.cshtml` |
+| UC-03-03 | Thống kê Dashboard (thẻ, biểu đồ, bảng đều dẫn tới trang chi tiết; biểu đồ rỗng có ghi chú) | `DashboardService`, `Views/Admin/Dashboard.cshtml`, `Views/Admin/_MonthlyChart.cshtml` |
 | UC-03-04 | Nhật ký hệ thống (lọc theo từ khóa/loại/ngày) | `SystemLogService`, `/Admin/SystemLog` |
-| NFR-04 | Toàn vẹn dữ liệu | `IUnitOfWork` |
+| FR-02-04 | Phạt và mất/hỏng | **Lệch có chủ đích:** cấu hình luôn có mức phí mặc định; Thủ thư có thể điều chỉnh mức tiền trong giới hạn, không có bước Admin xác nhận như SRS |
+| NFR-01 | Hiệu năng OPAC | 513 đầu sách; 5 từ khóa, mỗi từ khóa 5 lần; trung bình các từ khóa 36–55 ms, dưới ngưỡng 2 giây trên môi trường local |
+| NFR-04 | Toàn vẹn dữ liệu | `IUnitOfWork`; thao tác mượn/trả lưu nguyên tử, chưa bật retry cho lỗi tạm thời nên đáp ứng một phần |
 
 ---
 
-## 4. Khác biệt và chưa làm — nên nói trước với cô
+## 4. Khác biệt, giới hạn và nội dung cần nói rõ khi demo
 
-**Khác biệt so với tài liệu**
-- **`NVARCHAR` thay vì `VARCHAR`:** ERD ghi `VARCHAR`, nhưng tiếng Việt có dấu cần `NVARCHAR` trong SQL Server. Nên cập nhật lại Chuyên đề 2.
-- **Cookie authentication**, chưa dùng JWT: phù hợp web MVC render phía server; JWT là bước nâng cấp nếu cần cho ứng dụng di động.
-- Menu nhân viên (Dashboard / Kho sách / OPAC) là phần thêm ngoài wireframe.
-- **EF Migrations** (`src/LUMS.Infrastructure/Data/Migrations/`): `InitialCreate`, `AddLoginLockout`, `AddAccountAvatar`, `AddIncidentFeesAndFinePaidAt` và `AddFavorites`. Khi `Database:AutoCreateAndSeed = true` (Development), ứng dụng tự `Migrate` rồi nạp dữ liệu mẫu; môi trường khác phải tự chạy migration.
+**Khác biệt so với tài liệu SRS / quyết định triển khai**
+- **FR-02-04 — lệch có chủ đích:** hệ thống luôn có mức phí mặc định cho trường hợp mất/hỏng; Thủ thư có thể điều chỉnh số tiền trong giới hạn nghiệp vụ. Không có bước Admin xác nhận riêng như mô tả SRS. Đây là khác biệt đã ghi nhận, không phải chức năng còn chờ merge.
+- **FR-01-05 — thông báo đặt trước:** trạng thái “Sẵn sàng nhận sách” được hiển thị trên trang Đặt trước và màn hình Mượn/Trả của Thủ thư; chưa gửi email/push vì chưa tích hợp dịch vụ thông báo.
+- **Công nghệ giao diện:** SRS/wireframe định hướng React/Tailwind; nhóm triển khai ASP.NET Core MVC + Razor và CSS theo Figma.
+- **Xác thực:** dùng cookie authentication phù hợp ứng dụng MVC render phía server, chưa dùng JWT.
+- **CSDL:** dùng `NVARCHAR` cho dữ liệu tiếng Việt có dấu dù ERD ban đầu ghi `VARCHAR`; cần phản ánh nhất quán trong tài liệu thiết kế CSDL.
 
-**Chưa làm hoặc chưa merge** (chi tiết và kết quả kiểm thử: `docs/SRS-coverage.md`)
-- **Đăng ký (UC-00-02):** nhánh của Hảo (`feature/FR-00-02-register-hao`) đang xung đột với `main` ở `IAccountRepository` và `AccountRepository`; Hảo tự xử lý. Hệ quả: luồng *Duyệt* tài khoản chỉ có test đơn vị, chưa thử được trên giao diện.
-- **Quên mật khẩu (UC-00-03)** và **xuất Excel (UC-02-05)** đã làm trên hai nhánh riêng, chờ merge. Chưa có email thật nên liên kết đặt lại mật khẩu chỉ hiện trên màn hình khi `PasswordReset:ShowDemoLink = true` (chỉ bật ở Development).
-- **FR-02-04:** SRS yêu cầu Admin xác nhận khi chưa có mức phạt mặc định; code luôn có giá trị mặc định nên không hỏi.
-- **NFR-01** (OPAC ≤ 2 giây với ≥ 500 đầu sách) chưa đo lại; **NFR-04** chưa bật `EnableRetryOnFailure`.
-- Ảnh bìa sách thật cho dữ liệu mẫu (đang dùng ô giữ chỗ như wireframe).
+**Giới hạn còn lại / chưa kiểm chứng**
+- **Quên mật khẩu:** chức năng đặt lại mật khẩu có token Data Protection hết hạn sau 30 phút, dùng một lần; chưa cấu hình gửi email thật. Development có thể hiển thị liên kết demo trên màn hình (`PasswordReset:ShowDemoLink = true`).
+- **NFR-04:** giao dịch mượn/trả được lưu nguyên tử, nhưng chưa bật `EnableRetryOnFailure`; kết luận hiện tại là **Một phần**.
+- **NFR-03:** đã kiểm tra responsive ở 375 px bằng Chrome; chưa kiểm thử đầy đủ Safari/Edge và toàn bộ dải thiết bị.
+- **FR-03-03:** Dashboard có ghi chú khi biểu đồ không có dữ liệu; nhánh dữ liệu rỗng chưa được kiểm thử với database hoàn toàn rỗng.
+- Ảnh bìa thật cho dữ liệu mẫu chưa được bổ sung; một số sách vẫn dùng ảnh giữ chỗ.
+- Camera barcode scanner đang ở nhánh riêng `feature/camera-scan-hao`; chỉ xem là một phần của `main` sau khi PR camera được merge.
 
-**Bước tiếp theo hợp lý:** merge hai nhánh còn chờ và nhánh đăng ký của Hảo, rồi đo NFR-01 và thử luồng Duyệt tài khoản trên giao diện.
+**Kết quả kiểm thử ghi nhận trên nhánh tài liệu (19/12/2026)**
+- `dotnet test`: **334 đạt / 0 lỗi / 0 bỏ qua**.
+- NFR-01: DB demo `LumsDb` có 513 đầu sách; 5 từ khóa, mỗi từ khóa đo 5 lần. Các giá trị trung bình lần lượt 48 ms, 36 ms, 50 ms, 51 ms và 55 ms; đều dưới ngưỡng 2.000 ms trên môi trường local.
+- Trước buổi demo, chạy lại `dotnet build` và `dotnet test` trên máy demo với cấu hình SQL Server thực tế.
+
+**Bước tiếp theo:** hoàn thiện PR tài liệu; sau khi các PR liên quan được merge vào `main`, chạy kịch bản demo toàn tuyến với ba vai trò, kiểm tra giao diện ở 375 px và ghi các lỗi còn lại vào cột Bug & Conflict.
