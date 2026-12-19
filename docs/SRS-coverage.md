@@ -56,7 +56,7 @@ Kết quả tự động trên working tree ngày 19/12/2026: **334 đạt / 0 l
 | Dashboard: dòng tài khoản, "+ Tạo mới", ba dòng RBAC, "Xem toàn bộ nhật ký" | Đạt về liên kết (`?edit=`, `?create=true`, `?role=`, `/Admin/SystemLog`); chưa bấm chuột thật |
 | `/Staff/Loans`: lọc trạng thái, từ khóa, tháng | Đạt (200, số liệu khớp). Chưa kiểm phân trang giữ bộ lọc trên giao diện |
 | `ExpireHolds`: Thủ thư POST có token | Đạt (302); thiếu token → 400; Độc giả → bị chặn |
-| `/Staff/Circulation` – FR-01-05 phía Thủ thư | PR #45: sau khi tra cứu độc giả, màn hình quầy hiển thị các lượt đặt trước của độc giả, trạng thái hàng chờ và hạn nhận sách khi có | 
+| `/Staff/Circulation` – FR-01-05 phía Thủ thư | PR #45: sau khi tra cứu độc giả, màn hình quầy hiển thị các lượt đặt trước của độc giả, trạng thái hàng chờ và hạn nhận sách khi có |
 | Quên mật khẩu – FR-00-03 | Theo báo cáo PR của Phúc: hoàn tất luồng quên → liên kết demo → đặt mật khẩu mới; liên kết đã dùng hoặc token bị sửa bị từ chối; API thiếu CSRF trả 400. Chưa gửi email thật |
 | Xuất Excel – FR-02-05 | Theo báo cáo PR của Phúc: endpoint trả file XLSX đúng content-type/tên file; bộ lọc được giữ khi không có dữ liệu; API không có dữ liệu trả 409; có kiểm tra payload formula injection |
 | `/Reader/History` | Đạt (200, lấy theo `User.GetAccountId()`); Thủ thư/Admin vào bị chuyển hướng |
