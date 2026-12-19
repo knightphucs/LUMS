@@ -29,7 +29,14 @@
             <input id="readerCode" name="readerCode" value="@Model.ReaderCode"
                    placeholder="Quét hoặc nhập mã thẻ sinh viên..." data-enter-submit="btn-reader"
                    autofocus="@(reader is null && Model.Items.Count == 0)" />
-            <button id="btn-reader" type="submit" name="op" value="reader" class="btn btn--outline-muted">Kiểm tra</button>
+            <button type="button"
+        class="btn btn--outline-muted circ__camera-btn"
+        data-scan-target="readerCode"
+        aria-label="Quét mã thẻ bằng camera"
+        hidden>
+    <span aria-hidden="true">📷</span> Camera
+</button>
+<button id="btn-reader" type="submit" name="op" value="reader" class="btn btn--outline-muted">Kiểm tra</button>
         </div>
 
         <hr class="circ__divider" />
@@ -109,7 +116,14 @@
             <label class="sr-only" for="scan">Mã bản sao (Copy ID)</label>
             <input id="scan" name="scan" value="@Model.Scan" placeholder="Quét mã vạch hoặc nhập Copy ID..."
                    data-enter-submit="btn-add" autofocus="@(reader is not null || Model.Items.Count > 0)" />
-            <button id="btn-add" type="submit" name="op" value="add" class="btn btn--outline-muted">Thêm</button>
+            <button type="button"
+        class="btn btn--outline-muted circ__camera-btn"
+        data-scan-target="scan"
+        aria-label="Quét mã bản sao bằng camera"
+        hidden>
+    <span aria-hidden="true">📷</span> Camera
+</button>
+<button id="btn-add" type="submit" name="op" value="add" class="btn btn--outline-muted">Thêm</button>
             <button type="submit" name="op" value="overdue" class="btn btn--outline-muted circ__overdue">Kiểm tra quá hạn</button>
         </div>
 
@@ -230,7 +244,14 @@
                value="@(Model.CheckInResult?.CopyId ?? (Model.Error is not null ? Model.Scan : null))"
                placeholder="Quét mã vạch hoặc nhập Copy ID..."
                required />
-        <button type="submit" class="btn btn--primary">
+        <button type="button"
+        class="btn btn--outline-muted circ__camera-btn"
+        data-scan-target="checkin-copy-id"
+        aria-label="Quét mã bản sao bằng camera"
+        hidden>
+    <span aria-hidden="true">📷</span> Camera
+</button>
+<button type="submit" class="btn btn--primary">
             Xác nhận trả sách
         </button>
     </form>
@@ -304,3 +325,5 @@
     <span>Sách quá hạn hôm nay: @Model.Stats.OverdueCount</span>
     <span>Tổng tiền phạt thu hôm nay: @DisplayText.Money(Model.Stats.FinesCollectedToday)</span>
 </footer>
+<script src="https://unpkg.com/@@zxing/browser@@0.2.1"></script>
+<script src="~/js/barcode-scanner.js" asp-append-version="true"></script>
