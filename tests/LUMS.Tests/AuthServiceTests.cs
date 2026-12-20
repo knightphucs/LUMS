@@ -9,6 +9,7 @@ namespace LUMS.Tests;
 public class AuthServiceTests
 {
     private readonly FakeAccountRepository _accounts = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly FakePasswordHasher _hasher = new();
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeClock _clock =
@@ -16,7 +17,7 @@ public class AuthServiceTests
 
     private AuthService CreateSut()
     {
-        return new AuthService(_accounts, _hasher, _uow, _clock);
+        return new AuthService(_accounts, _hasher, _uow, _clock, _notifications);
     }
 
     private Account AddAccount(
@@ -285,6 +286,22 @@ public class AuthServiceTests
         var result = await CreateSut().LoginAsync("student@lums.edu.vn", "Correct@123");
 
         Assert.Equal("/uploads/avatars/a.png", result.User!.AvatarImage);
+    }
+
+    [Fact]
+    public async Task Register_NotifiesActiveAdminsOnly()
+    {
+        AddAccount(id: 1, email: "admin@lums.edu.vn", code: "AD01", role: Role.Admin);
+        AddAccount(id: 2, email: "lib@lums.edu.vn", code: "TT01", role: Role.ThuThu);
+        AddAccount(id: 3, email: "admin2@lums.edu.vn", code: "AD02", role: Role.Admin, status: AccountStatus.Khoa);
+
+        await CreateSut().RegisterAsync(new RegisterRequest(
+            "Nguyen Van B", "22500099", "b@example.com", "NewPassword@123", ReaderType.SinhVien));
+
+        var n = Assert.Single(_notifications.Items);
+        Assert.Equal(1, n.AccountId);
+        Assert.Equal(NotificationType.TaiKhoanCho, n.Type);
+        Assert.Contains("22500099", n.Message);
     }
 
     [Fact]

@@ -24,6 +24,8 @@
     <input id="log-to" class="toolbar__date" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" />
 
     <button type="submit" class="btn btn--outline-muted">Lọc</button>
+    <a class="btn btn--primary" asp-action="ExportSystemLog" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")"
+       asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" asp-route-keyword="@Model.Keyword">Xuất Excel</a>
     @if (hasFilter)
     {
         <a class="btn btn--outline-muted" asp-action="SystemLog">Xóa lọc</a>

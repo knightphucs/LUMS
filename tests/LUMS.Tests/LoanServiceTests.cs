@@ -17,13 +17,14 @@ public class LoanServiceTests
     private readonly FakePolicyRepository _policies = new();
     private readonly FakeSystemLogRepository _logs = new();
     private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 10, 12, 9, 0, 0));
     private readonly FakeAccountRepository _accounts = new();
     private readonly FakeBookRepository _books = new();
     private readonly FakeFineRepository _fines = new();
 
     private LoanService CreateSut() =>
-        new(_loans, _reservations, _policies, _logs, _uow, _clock, _accounts, _books, _fines);
+        new(_loans, _reservations, _policies, _logs, _uow, _clock, _accounts, _books, _fines, _notifications);
 
     private Loan AddLoan(int id, int dueInDays, int readerId = ReaderId)
     {
@@ -645,13 +646,50 @@ public async Task GetUnpaidFinesAsync_ReturnsOnlyUnpaidFinesForRequestedReader()
         UsePolicy(maxBooks: 2);
         AddReader();
         AddLoan(id: 1, dueInDays: 5);
+        AddCopy("LUMS-A-001", bookId: 6);
+        AddCopy("LUMS-A-002", bookId: 7);
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" });
+
+        Assert.True(preview.Items[0].IsValid);
+        Assert.Contains("mượn thêm 1 cuốn", preview.Items[1].Problem);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_SecondCopyOfSameTitleInCart_IsBlocked()
+    {
+        AddReader();
         AddCopy("LUMS-A-001");
         AddCopy("LUMS-A-002");
 
         var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" });
 
         Assert.True(preview.Items[0].IsValid);
-        Assert.Contains("mượn thêm 1 cuốn", preview.Items[1].Problem);
+        Assert.Contains("bản thứ hai", preview.Items[1].Problem);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_ReaderAlreadyHoldsTitle_BlocksAnotherCopy()
+    {
+        var reader = AddReader();
+        AddOpenLoan(id: 50, AddCopy("LUMS-A-001"), dueInDays: 5, reader);
+        AddCopy("LUMS-A-002");
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-002" });
+
+        Assert.Contains("bản thứ hai", preview.Items[0].Problem);
+    }
+
+    [Fact]
+    public async Task PreviewCirculationAsync_ReturnAndBorrowSameTitleInOneCart_IsAllowed()
+    {
+        var reader = AddReader();
+        AddOpenLoan(id: 50, AddCopy("LUMS-A-001"), dueInDays: 5, reader);
+        AddCopy("LUMS-A-002");
+
+        var preview = await CreateSut().PreviewCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" });
+
+        Assert.All(preview.Items, i => Assert.True(i.IsValid));
     }
 
     [Fact]
@@ -686,8 +724,8 @@ public async Task GetUnpaidFinesAsync_ReturnsOnlyUnpaidFinesForRequestedReader()
     public async Task ProcessCirculationAsync_BorrowsAllRowsAndSavesOnce()
     {
         AddReader();
-        var c1 = AddCopy("LUMS-A-001");
-        var c2 = AddCopy("LUMS-A-002");
+        var c1 = AddCopy("LUMS-A-001", bookId: 6);
+        var c2 = AddCopy("LUMS-A-002", bookId: 7);
 
         var result = await CreateSut().ProcessCirculationAsync(ReaderCode, new[] { "LUMS-A-001", "LUMS-A-002" }, LibrarianId);
 
@@ -788,6 +826,120 @@ public async Task CheckInAsync_OverdueReturn_CreatesCorrectFine()
 
     Assert.Equal(CopyStatus.SanSang, copy.Status);
     Assert.Equal(1, _uow.SaveCount);
+}
+
+[Fact]
+public async Task CheckInAsync_WhenFirstReservationReaderIsLocked_SkipsToNextActiveReader()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: 2, reader);
+    var locked = AddReader(id: 77, code: "22190022", status: AccountStatus.Khoa);
+    var active = AddReader(id: 88, code: "22300789");
+
+    var first = new Reservation
+    {
+        Id = 1, BookTitleId = copy.BookTitleId, ReaderId = 77, Reader = locked,
+        Status = ReservationStatus.DangCho, QueuePosition = 1, ReservedAt = _clock.Now.AddMinutes(-10)
+    };
+    var second = new Reservation
+    {
+        Id = 2, BookTitleId = copy.BookTitleId, ReaderId = 88, Reader = active,
+        Status = ReservationStatus.DangCho, QueuePosition = 2, ReservedAt = _clock.Now.AddMinutes(-5)
+    };
+    _reservations.Items.Add(first);
+    _reservations.Items.Add(second);
+
+    var result = await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    Assert.Equal(ReservationStatus.DaHuy, first.Status);
+    Assert.Contains(_logs.Items, l => l.RelatedObject == "Reservation:1" && l.Action.Contains("không còn hoạt động"));
+    Assert.Equal(ReservationStatus.SanSangNhanSach, second.Status);
+    Assert.Equal(1, second.QueuePosition);
+    Assert.Equal(_clock.Today.AddDays(3), second.HoldUntil);
+    Assert.Equal(CopyStatus.DangGiuCho, result.NewCopyStatus);
+}
+
+[Fact]
+public async Task CheckInAsync_WhenOnlyLockedReaderWaiting_ReleasesCopyAsAvailable()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: 2, reader);
+    var locked = AddReader(id: 77, code: "22190022", status: AccountStatus.Khoa);
+    var only = new Reservation
+    {
+        Id = 1, BookTitleId = copy.BookTitleId, ReaderId = 77, Reader = locked,
+        Status = ReservationStatus.DangCho, QueuePosition = 1, ReservedAt = _clock.Now.AddMinutes(-10)
+    };
+    _reservations.Items.Add(only);
+
+    var result = await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    Assert.Equal(ReservationStatus.DaHuy, only.Status);
+    Assert.Equal(CopyStatus.SanSang, result.NewCopyStatus);
+}
+
+[Fact]
+public async Task ProcessCirculationAsync_Borrow_NotifiesReader()
+{
+    AddReader();
+    AddCopy();
+
+    await CreateSut().ProcessCirculationAsync(ReaderCode, new[] { CopyCode }, LibrarianId);
+
+    var n = Assert.Single(_notifications.Items);
+    Assert.Equal(ReaderId, n.AccountId);
+    Assert.Equal(NotificationType.MuonSach, n.Type);
+    Assert.Contains("Hạn trả", n.Message);
+}
+
+[Fact]
+public async Task CheckInAsync_Overdue_NotifiesReaderAboutFine()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: -3, reader);
+
+    await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    var n = Assert.Single(_notifications.Items);
+    Assert.Equal(ReaderId, n.AccountId);
+    Assert.Equal(NotificationType.PhieuPhat, n.Type);
+    Assert.Contains("15.000đ", n.Message);
+}
+
+[Fact]
+public async Task CheckInAsync_OnTime_DoesNotNotifyAboutFine()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: 2, reader);
+
+    await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    Assert.Empty(_notifications.Items);
+}
+
+[Fact]
+public async Task CheckInAsync_WhenReservationPending_NotifiesFirstReaderThatBookIsReady()
+{
+    var reader = AddReader();
+    var copy = AddCopy();
+    AddOpenLoan(3, copy, dueInDays: 2, reader);
+    _reservations.Items.Add(new Reservation
+    {
+        Id = 1, BookTitleId = copy.BookTitleId, BookTitle = copy.BookTitle, ReaderId = 77,
+        Status = ReservationStatus.DangCho, QueuePosition = 1, ReservedAt = _clock.Now.AddMinutes(-10)
+    });
+
+    await CreateSut().CheckInAsync(CopyCode, LibrarianId);
+
+    var n = Assert.Single(_notifications.Items);
+    Assert.Equal(77, n.AccountId);
+    Assert.Equal(NotificationType.SachSanSang, n.Type);
+    Assert.Equal(NotificationFactory.ReservationsUrl, n.Url);
+    Assert.Contains(_clock.Today.AddDays(3).ToString("dd/MM/yyyy"), n.Message);
 }
 
 [Fact]

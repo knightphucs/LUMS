@@ -203,4 +203,49 @@ public class AccountServiceTests
         Assert.Empty(_logs.Items);
         Assert.Equal(0, _uow.SaveCount);
     }
+
+    // ===================== ApproveManyAsync (duyệt hàng loạt) =====================
+
+    [Fact]
+    public async Task ApproveManyAsync_ApprovesPendingAccountsAndSkipsTheRest()
+    {
+        var p1 = AddAccount(2, Role.DocGia, AccountStatus.ChoXacNhan);
+        var p2 = AddAccount(3, Role.DocGia, AccountStatus.ChoXacNhan);
+        var active = AddAccount(4, Role.DocGia, AccountStatus.HoatDong);
+
+        var result = await CreateSut().ApproveManyAsync(new[] { p1.Id, p2.Id, active.Id, 999 }, AdminId);
+
+        Assert.Equal(2, result.Approved);
+        Assert.Equal(2, result.Skipped);
+        Assert.Equal(AccountStatus.HoatDong, p1.Status);
+        Assert.Equal(AccountStatus.HoatDong, p2.Status);
+        Assert.Equal(2, _logs.Items.Count(l => l.Action.StartsWith("Duyệt tài khoản")));
+    }
+
+    [Fact]
+    public async Task ApproveManyAsync_DuplicateIds_CountedOnce()
+    {
+        var p = AddAccount(2, Role.DocGia, AccountStatus.ChoXacNhan);
+
+        var result = await CreateSut().ApproveManyAsync(new[] { p.Id, p.Id }, AdminId);
+
+        Assert.Equal(1, result.Approved);
+        Assert.Equal(0, result.Skipped);
+    }
+
+    [Fact]
+    public async Task ApproveManyAsync_EmptySelection_Throws()
+    {
+        await Assert.ThrowsAsync<DomainException>(() => CreateSut().ApproveManyAsync(Array.Empty<int>(), AdminId));
+    }
+
+    [Fact]
+    public async Task ApproveManyAsync_CallerIsNotActiveAdmin_Throws()
+    {
+        var p = AddAccount(2, Role.DocGia, AccountStatus.ChoXacNhan);
+        var librarian = AddAccount(3, Role.ThuThu, AccountStatus.HoatDong);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateSut().ApproveManyAsync(new[] { p.Id }, librarian.Id));
+        Assert.Equal(AccountStatus.ChoXacNhan, p.Status);
+    }
 }

@@ -1,0 +1,132 @@
+@model StaffTasksDto
+@{
+    ViewData["Title"] = "Việc cần làm hôm nay";
+}
+
+@* Bảng việc cần làm của Thủ thư: chỉ đọc dữ liệu sẵn có, mỗi nhóm dẫn tới trang xử lý tương ứng. *@
+<h2 class="panel__title panel__title--lg">Việc cần làm hôm nay <span class="muted small">(@DisplayText.Date(Model.Today))</span></h2>
+
+@if (Model.TotalTasks == 0 && Model.TotalWaitingReservations == 0)
+{
+    <div class="empty"><p><strong>Hôm nay không có việc tồn đọng.</strong></p></div>
+}
+
+<section class="stat-row" aria-label="Tổng quan việc cần làm">
+    <a class="stat stat--link" asp-action="Loans" asp-route-status="@LoanListStatus.QuaHan">
+        <div class="stat__label">Khoản mượn quá hạn</div>
+        <div class="stat__value @(Model.TotalOverdue > 0 ? "text-danger" : "")">@Model.TotalOverdue.ToString("N0")</div>
+        <span class="stat__hint">Xem danh sách &rarr;</span>
+    </a>
+    <a class="stat stat--link" asp-action="Loans">
+        <div class="stat__label">Giữ chỗ chờ Độc giả đến nhận</div>
+        <div class="stat__value">@Model.TotalHoldsToCollect.ToString("N0")</div>
+        <span class="stat__hint @(Model.HoldsExpired > 0 ? "text-danger" : "")">
+            @(Model.HoldsExpired > 0 ? $"{Model.HoldsExpired} lượt đã quá hạn nhận" : "Chưa có lượt quá hạn")
+        </span>
+    </a>
+    <a class="stat stat--link" asp-action="Fines">
+        <div class="stat__label">Phiếu phạt chưa thu</div>
+        <div class="stat__value">@Model.TotalUnpaidFines.ToString("N0")</div>
+        <span class="stat__hint">Tổng @DisplayText.Money(Model.UnpaidFineAmount)</span>
+    </a>
+    <div class="stat">
+        <div class="stat__label">Đặt trước đang xếp hàng</div>
+        <div class="stat__value">@Model.TotalWaitingReservations.ToString("N0")</div>
+        <span class="stat__hint">Chờ có bản sao rảnh</span>
+    </div>
+</section>
+
+<div class="report-grid">
+    <section class="panel">
+        <h3 class="panel__title">Khoản quá hạn lâu nhất</h3>
+        @if (Model.Overdue.Count == 0)
+        {
+            <p class="muted">Không có khoản nào quá hạn.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Độc giả</th><th>Sách</th><th>Trễ</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in Model.Overdue)
+                        {
+                            <tr>
+                                <td>@o.ReaderName<div class="muted small">@o.ReaderCode</div></td>
+                                <td>@o.BookTitle<div class="muted small">@o.CopyId</div></td>
+                                <td class="text-danger nowrap">@o.OverdueDays ngày</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                <a asp-action="Loans" asp-route-status="@LoanListStatus.QuaHan">Xem tất cả (@Model.TotalOverdue)</a>
+                &middot; <a asp-action="ExportOverdue">Xuất Excel</a>
+            </p>
+        }
+    </section>
+
+    <section class="panel">
+        <h3 class="panel__title">Giữ chỗ chờ nhận (sắp hết hạn trước)</h3>
+        @if (Model.Holds.Count == 0)
+        {
+            <p class="muted">Không có sách nào đang giữ chỗ.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Độc giả</th><th>Sách</th><th>Giữ đến</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in Model.Holds)
+                        {
+                            <tr>
+                                <td>@h.ReaderName<div class="muted small">@h.ReaderCode</div></td>
+                                <td>@h.BookTitle</td>
+                                <td class="nowrap @(h.DaysLeft < 0 ? "text-danger" : "")">
+                                    @DisplayText.Date(h.HoldUntil)
+                                    <div class="small">@(h.DaysLeft < 0 ? "Đã quá hạn nhận" : h.DaysLeft == 0 ? "Hết hạn hôm nay" : $"Còn {h.DaysLeft} ngày")</div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.HoldsExpired > 0)
+            {
+                <form method="post" asp-action="ExpireHolds"
+                      data-confirm="Hủy các lượt giữ chỗ đã quá hạn nhận sách và chuyển bản sao cho người đặt kế tiếp?">
+                    <button type="submit" class="btn btn--outline-muted">Giải phóng @Model.HoldsExpired lượt quá hạn</button>
+                </form>
+            }
+        }
+    </section>
+
+    <section class="panel">
+        <h3 class="panel__title">Phiếu phạt chưa thu</h3>
+        @if (Model.Fines.Count == 0)
+        {
+            <p class="muted">Không có phiếu phạt nào chưa thanh toán.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Độc giả</th><th>Loại</th><th>Số tiền</th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.Fines)
+                        {
+                            <tr>
+                                <td>@f.ReaderName<div class="muted small">@f.ReaderCode</div></td>
+                                <td>@DisplayText.FineTypeName(f.Type)<div class="muted small">@DisplayText.DateTimeText(f.HandledAt)</div></td>
+                                <td class="nowrap">@DisplayText.Money(f.Amount)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p><a asp-action="Fines">Mở trang thu phạt</a></p>
+        }
+    </section>
+</div>

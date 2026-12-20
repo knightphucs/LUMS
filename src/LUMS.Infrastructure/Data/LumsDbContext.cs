@@ -18,6 +18,7 @@ public class LumsDbContext : DbContext
     public DbSet<Fine> Fines => Set<Fine>();
     public DbSet<PolicyConfiguration> PolicyConfigurations => Set<PolicyConfiguration>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

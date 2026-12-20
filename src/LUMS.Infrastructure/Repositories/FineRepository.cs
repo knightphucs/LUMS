@@ -1,3 +1,4 @@
+using LUMS.Core.Dtos;
 using LUMS.Core.Entities;
 using LUMS.Core.Enums;
 using LUMS.Core.Interfaces.Repositories;
@@ -20,6 +21,28 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
                         && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
             .SumAsync(f => (decimal?)f.Amount, ct);
         return total ?? 0m;
+    }
+
+    public async Task<decimal> SumIssuedAsync(DateTime from, DateTime to, CancellationToken ct = default)
+    {
+        var total = await Db.Fines.AsNoTracking()
+            .Where(f => f.HandledAt >= from && f.HandledAt < to)
+            .SumAsync(f => (decimal?)f.Amount, ct);
+        return total ?? 0m;
+    }
+
+    public async Task<IReadOnlyList<MonthlyAmount>> GetCollectedPerMonthAsync(
+        DateTime from, DateTime to, CancellationToken ct = default)
+    {
+        var rows = await Db.Fines.AsNoTracking()
+            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan
+                        && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
+            .Select(f => new { Date = f.PaidAt ?? f.HandledAt, f.Amount })
+            .ToListAsync(ct);
+        return rows
+            .GroupBy(r => new { r.Date.Year, r.Date.Month })
+            .Select(g => new MonthlyAmount(g.Key.Year, g.Key.Month, g.Sum(r => r.Amount)))
+            .ToList();
     }
 
     public async Task<decimal> SumUnpaidByReaderAsync(int readerId, CancellationToken ct = default)

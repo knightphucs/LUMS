@@ -25,6 +25,13 @@ public class AccountRepository : EfRepository<Account>, IAccountRepository
     public Task<int> CountAsync(CancellationToken ct = default) =>
         Db.Accounts.CountAsync(ct);
 
+    public async Task<IReadOnlyList<int>> GetActiveIdsByRolesAsync(
+        IReadOnlyCollection<Role> roles, CancellationToken ct = default) =>
+        await Db.Accounts.AsNoTracking()
+            .Where(a => a.Status == AccountStatus.HoatDong && roles.Contains(a.Role))
+            .Select(a => a.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Account>> GetRecentAsync(int take, CancellationToken ct = default) =>
         await Db.Accounts.AsNoTracking()
             .OrderByDescending(a => a.CreatedAt)

@@ -31,10 +31,13 @@ public static class DependencyInjection
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IFineRepository, FineRepository>();
         services.AddScoped<ISystemLogRepository, SystemLogRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IPasswordResetTokenProtector, DataProtectionResetTokenProtector>();
         services.AddSingleton<IBookInventoryExporter, BookInventoryExcelExporter>();
+        services.AddSingleton<IReportExporter, ReportExcelExporter>();
+        services.AddSingleton<IListExporter, ListExcelExporter>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
 
         // RootPath do tầng Web cấu hình (wwwroot/uploads) qua services.Configure<FileStorageOptions>.

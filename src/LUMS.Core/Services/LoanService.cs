@@ -19,6 +19,7 @@ public class LoanService : ILoanService
     private readonly IAccountRepository _accounts;
     private readonly IBookRepository _books;
     private readonly IFineRepository _fines;
+    private readonly INotificationRepository _notifications;
 
     public LoanService(
         ILoanRepository loans,
@@ -29,8 +30,10 @@ public class LoanService : ILoanService
         IClock clock,
         IAccountRepository accounts,
         IBookRepository books,
-        IFineRepository fines)
+        IFineRepository fines,
+        INotificationRepository notifications)
     {
+        _notifications = notifications;
         _loans = loans;
         _reservations = reservations;
         _policies = policies;
@@ -278,7 +281,7 @@ public class LoanService : ILoanService
         // Kiểm tra hàng đợi đặt trước của đầu sách: người đứng đầu chuyển "Sẵn sàng nhận sách",
         // các lượt còn lại được đánh lại hạng (FR-01-05).
         var nextReservation = await ReservationQueue.PromoteNextAsync(
-            _reservations, loan.Copy.BookTitleId, today, ct);
+            _reservations, loan.Copy.BookTitleId, today, ct, Audit());
 
         if (nextReservation is not null)
         {
@@ -305,6 +308,10 @@ public class LoanService : ILoanService
                 HandledAt = _clock.Now,
                 PaymentStatus = PaymentStatus.ChuaThanhToan
             }, ct);
+            await _notifications.AddAsync(NotificationFactory.Create(
+                loan.ReaderId, NotificationType.PhieuPhat,
+                $"Bạn có phiếu phạt trả sách trễ {overdueDays} ngày: {NotificationFactory.Money(fineAmount)}. Vui lòng thanh toán tại quầy.",
+                NotificationFactory.LoansUrl, _clock.Now), ct);
         }
 
         // Ghi nhật ký thao tác.
@@ -388,6 +395,11 @@ public class LoanService : ILoanService
             items.Add(item);
         }
 
+        if (reader is not null)
+        {
+            await ApplySingleCopyPerTitleRuleAsync(items, reader, ct);
+        }
+
         CirculationReaderDto? readerInfo = null;
         if (reader is not null)
         {
@@ -396,6 +408,30 @@ public class LoanService : ILoanService
         }
 
         return new Plan(reader, readerInfo, policy, items);
+    }
+
+    /// <summary>
+    /// Mỗi Độc giả chỉ giữ một bản sao của mỗi đầu sách: chặn mượn bản thứ hai khi đang giữ sách đó, hoặc khi quét hai bản
+    /// của cùng đầu sách trong một lần. Sách đang được trả trong cùng giao dịch không tính là đang giữ.
+    /// </summary>
+    private async Task ApplySingleCopyPerTitleRuleAsync(List<PlanItem> items, Account reader, CancellationToken ct)
+    {
+        var returningLoanIds = items
+            .Where(i => i.Type == CirculationItemType.Tra && i.OpenLoan is not null)
+            .Select(i => i.OpenLoan!.Id)
+            .ToHashSet();
+        var held = (await _loans.GetActiveByReaderAsync(reader.Id, ct))
+            .Where(l => !returningLoanIds.Contains(l.Id))
+            .Select(l => l.Copy.BookTitleId)
+            .ToHashSet();
+
+        foreach (var item in items.Where(i => i.Type == CirculationItemType.Muon && i.Problem is null && i.Copy is not null))
+        {
+            if (!held.Add(item.Copy!.BookTitleId))
+            {
+                item.Problem = $"Độc giả đã mượn một bản sao của \"{item.BookTitle}\" nên không thể mượn thêm bản thứ hai.";
+            }
+        }
     }
 
     /// <summary>Quy định theo Độc giả cho các dòng "Mượn sách" (trả sách trong cùng giao dịch được tính vào).</summary>
@@ -509,6 +545,10 @@ public class LoanService : ILoanService
                 RelatedObject = $"Copy:{copy.Id}",
                 Timestamp = _clock.Now
             }, ct);
+            await _notifications.AddAsync(NotificationFactory.Create(
+                reader.Id, NotificationType.MuonSach,
+                $"Bạn đã mượn \"{item.BookTitle}\" ({copy.Id}). Hạn trả {loan.DueDate:dd/MM/yyyy}.",
+                NotificationFactory.LoansUrl, _clock.Now), ct);
             created.Add((loan, item));
         }
 
@@ -534,7 +574,7 @@ public class LoanService : ILoanService
 
         if (holdsAnotherCopy)
         {
-            await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, _clock.Today, ct);
+            await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, _clock.Today, ct, Audit());
         }
         else if (wasWaiting)
         {
@@ -591,6 +631,8 @@ public class LoanService : ILoanService
             reader.Id, reader.Code, reader.FullName, reader.Email, reader.ReaderType, reader.Status,
             active, policy.MaxBooksPerReader, unpaid, blocked, reader.AvatarImage);
     }
+
+    private QueueAudit Audit() => new(_logs, _notifications, _clock.Now);
 
     /// <summary>Định dạng tiền kiểu Việt Nam (12.000đ), không phụ thuộc culture của máy chủ.</summary>
     private static string FormatMoney(decimal amount) =>

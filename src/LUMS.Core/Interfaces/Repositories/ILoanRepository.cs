@@ -35,6 +35,20 @@ public interface ILoanRepository : IRepository<Loan>
         LoanListStatus status, string? keyword, int? year, int? month, DateOnly today,
         int page, int pageSize, CancellationToken ct = default);
 
+    /// <summary>Khoản mượn chưa trả có hạn trả &lt;= <paramref name="dueOnOrBefore"/> của Độc giả đang hoạt động, kèm Reader và Copy → BookTitle; không tracking.</summary>
+    Task<IReadOnlyList<Loan>> GetOpenDueByAsync(DateOnly dueOnOrBefore, CancellationToken ct = default);
+
+    /// <summary>Khoản mượn chưa trả đã quá hạn (hạn &lt; <paramref name="today"/>), kèm Reader; quá hạn lâu nhất trước, tối đa <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<Loan>> GetOverdueOpenAsync(DateOnly today, int take, CancellationToken ct = default);
+
+    Task<int> CountBorrowedBetweenAsync(DateTime from, DateTime toExclusive, CancellationToken ct = default);
+
+    Task<int> CountReturnedBetweenAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Đầu sách được mượn nhiều nhất trong [from, toExclusive), nhiều lượt nhất trước.</summary>
+    Task<IReadOnlyList<BookBorrowCount>> GetTopBorrowedAsync(
+        DateTime from, DateTime toExclusive, int take, CancellationToken ct = default);
+
     /// <summary>Mọi khoản mượn của một Độc giả (kể cả đã trả), mới nhất trước, kèm Copy → BookTitle; không tracking.</summary>
     Task<PagedResult<Loan>> GetByReaderAsync(int readerId, int page, int pageSize, CancellationToken ct = default);
 }

@@ -13,8 +13,11 @@ public class BookServiceTests
     private readonly FakeUnitOfWork _uow = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 11, 6, 9, 0, 0));
     private readonly FakeFileStorage _files = new();
+    private readonly FakeReservationRepository _reservations = new();
+    private readonly FakeSystemLogRepository _logs = new();
+    private readonly FakeNotificationRepository _notifications = new();
 
-    private BookService CreateSut() => new(_books, _uow, _clock, _files);
+    private BookService CreateSut() => new(_books, _uow, _clock, _files, _reservations, _logs, _notifications);
 
     private static ImageUpload PngUpload() => ImageValidatorTests.Upload(ImageValidatorTests.Png);
 
@@ -173,6 +176,41 @@ public class BookServiceTests
             Assert.Equal(_clock.Now, c.AddedAt);
         });
         Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task AddCopies_WhenReadersWaiting_HoldsNewCopyForFirstActiveReader()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-CS101-001");
+        book.Copies.Single().Status = CopyStatus.DangDuocMuon;
+        var locked = new Account { Id = 7, Code = "L1", Status = AccountStatus.Khoa };
+        var active = new Account { Id = 8, Code = "A1", Status = AccountStatus.HoatDong };
+        var first = new Reservation { Id = 1, BookTitleId = 1, ReaderId = 7, Reader = locked, Status = ReservationStatus.DangCho, QueuePosition = 1, ReservedAt = _clock.Now.AddHours(-2) };
+        var second = new Reservation { Id = 2, BookTitleId = 1, ReaderId = 8, Reader = active, Status = ReservationStatus.DangCho, QueuePosition = 2, ReservedAt = _clock.Now.AddHours(-1) };
+        var third = new Reservation { Id = 3, BookTitleId = 1, ReaderId = 9, Reader = new Account { Id = 9, Code = "A2", Status = AccountStatus.HoatDong }, Status = ReservationStatus.DangCho, QueuePosition = 3, ReservedAt = _clock.Now };
+        _reservations.Items.AddRange(new[] { first, second, third });
+
+        var created = await CreateSut().AddCopiesAsync(1, 2);
+
+        Assert.Equal(CopyStatus.DangGiuCho, book.Copies.Single(c => c.Id == created[0]).Status);
+        Assert.Equal(CopyStatus.DangGiuCho, book.Copies.Single(c => c.Id == created[1]).Status);
+        Assert.Equal(ReservationStatus.DaHuy, first.Status);
+        Assert.Equal(ReservationStatus.SanSangNhanSach, second.Status);
+        Assert.Equal(ReservationStatus.SanSangNhanSach, third.Status);
+        Assert.Equal(_clock.Today.AddDays(Reservation.HoldDays), second.HoldUntil);
+        Assert.Contains(_notifications.Items, n => n.AccountId == 8 && n.Type == NotificationType.SachSanSang);
+        Assert.Contains(_notifications.Items, n => n.AccountId == 9 && n.Type == NotificationType.SachSanSang);
+        Assert.DoesNotContain(_notifications.Items, n => n.AccountId == 7);
+    }
+
+    [Fact]
+    public async Task AddCopies_WhenNobodyWaiting_NewCopiesStayAvailable()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-CS101-001");
+
+        var created = await CreateSut().AddCopiesAsync(1, 1);
+
+        Assert.Equal(CopyStatus.SanSang, book.Copies.Single(c => c.Id == created[0]).Status);
     }
 
     [Fact]

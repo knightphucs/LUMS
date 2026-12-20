@@ -89,6 +89,8 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
         CancellationToken ct = default)
     {
         return await Db.Reservations
+            .Include(r => r.Reader)
+            .Include(r => r.BookTitle)
             .Where(r => r.BookTitleId == bookTitleId
                         && r.Status == ReservationStatus.DangCho)
             .OrderBy(r => r.QueuePosition)

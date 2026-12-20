@@ -18,7 +18,8 @@ public class LoanListServiceTests
 
     private LoanService CreateSut() =>
         new(_loans, new FakeReservationRepository(), new FakePolicyRepository(), new FakeSystemLogRepository(),
-            new FakeUnitOfWork(), _clock, new FakeAccountRepository(), new FakeBookRepository(), new FakeFineRepository());
+            new FakeUnitOfWork(), _clock, new FakeAccountRepository(), new FakeBookRepository(), new FakeFineRepository(),
+            new FakeNotificationRepository());
 
     private Loan AddLoan(
         int id, int readerId, string title, DateTime borrowedAt, int dueInDays, bool returned = false,

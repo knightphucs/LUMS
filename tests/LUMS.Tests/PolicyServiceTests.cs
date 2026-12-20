@@ -64,6 +64,7 @@ public class PolicyServiceTests
     [InlineData(14, 0, 3, 5000, "MaxBooksPerReader")]
     [InlineData(14, 21, 3, 5000, "MaxBooksPerReader")]
     [InlineData(14, 5, 0, 5000, "MaxReservations")]
+    [InlineData(14, 5, 11, 5000, "MaxReservations")]
     [InlineData(14, 5, 3, -1, "FinePerDay")]
     [InlineData(14, 5, 3, 1000001, "FinePerDay")]
     [InlineData(14, 5, 3, 0, "FinePerDay")]

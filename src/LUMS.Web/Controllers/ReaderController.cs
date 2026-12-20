@@ -50,6 +50,30 @@ public class ReaderController : Controller
         });
     }
 
+    // GET /Reader/ExportHistory — tải lịch sử mượn ra Excel
+    [HttpGet]
+    public async Task<IActionResult> ExportHistory([FromServices] IExportService exports, CancellationToken ct)
+    {
+        var file = await exports.ExportLoanHistoryAsync(User.GetAccountId(), ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    // GET /Reader/DueCalendar?loanId= — tải lịch .ics hạn trả (một cuốn hoặc tất cả sách đang mượn)
+    [HttpGet]
+    public async Task<IActionResult> DueCalendar(int? loanId, [FromServices] IExportService exports, CancellationToken ct)
+    {
+        try
+        {
+            var file = await exports.ExportDueCalendarAsync(User.GetAccountId(), loanId, ct);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(MyLoans));
+        }
+    }
+
     // GET /Reader/Reservations — xem / hủy đặt trước (FR-01-05)
     public async Task<IActionResult> Reservations(CancellationToken ct)
     {

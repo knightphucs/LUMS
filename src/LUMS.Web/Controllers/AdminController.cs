@@ -207,7 +207,91 @@ public class AdminController : Controller
         ChangeAccountAsync(
             () => _accounts.ApproveAsync(id, User.GetAccountId(), ct), "Đã duyệt", fRole, fStatus, fPage);
 
+    // ===================== Báo cáo hoạt động =====================
+
+    // GET /Admin/Reports?from=&to=  (mặc định 30 ngày gần nhất)
+    [HttpGet]
+    public async Task<IActionResult> Reports(
+        DateOnly? from, DateOnly? to, [FromServices] IReportService reports, CancellationToken ct)
+    {
+        try
+        {
+            return View(new ReportViewModel { Report = await reports.GetAsync(from, to, ct) });
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Reports));
+        }
+    }
+
+    // GET /Admin/ExportReport?from=&to=  — tải báo cáo Excel đúng khoảng ngày đang xem.
+    [HttpGet]
+    public async Task<IActionResult> ExportReport(
+        DateOnly? from, DateOnly? to, [FromServices] IReportService reports, CancellationToken ct)
+    {
+        try
+        {
+            var file = await reports.ExportAsync(from, to, ct);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Reports));
+        }
+    }
+
+    // ===================== Duyệt tài khoản hàng loạt =====================
+
+    // GET /Admin/PendingAccounts — các đăng ký đang chờ duyệt, chọn nhiều dòng rồi duyệt một lượt
+    [HttpGet]
+    public async Task<IActionResult> PendingAccounts(CancellationToken ct)
+    {
+        var result = await _accounts.SearchAsync(
+            new AccountSearchCriteria { Status = AccountStatus.ChoXacNhan, PageSize = 100 }, ct);
+        return View(result);
+    }
+
+    // POST /Admin/ApproveAccounts
+    [HttpPost]
+    public async Task<IActionResult> ApproveAccounts(int[]? ids, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _accounts.ApproveManyAsync(ids ?? Array.Empty<int>(), User.GetAccountId(), ct);
+            TempData["Flash"] = result.Skipped == 0
+                ? $"Đã duyệt {result.Approved} tài khoản."
+                : $"Đã duyệt {result.Approved} tài khoản; bỏ qua {result.Skipped} tài khoản không còn ở trạng thái chờ duyệt.";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(PendingAccounts));
+    }
+
     // ===================== Nhật ký hệ thống (FR-03-04) =====================
+
+    // GET /Admin/ExportSystemLog?from=&to=&keyword= — xuất đúng bộ lọc đang xem
+    [HttpGet]
+    public async Task<IActionResult> ExportSystemLog(
+        DateOnly? from, DateOnly? to, string? keyword, [FromServices] IExportService exports, CancellationToken ct)
+    {
+        try
+        {
+            var file = await exports.ExportSystemLogAsync(
+                new SystemLogCriteria { From = from, To = to, Keyword = keyword }, ct);
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(SystemLog));
+        }
+    }
+
 
     // GET /Admin/SystemLog?from=&to=&keyword=&pageNumber=
     [HttpGet]

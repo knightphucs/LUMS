@@ -22,7 +22,7 @@
 
             <div class="field">
                 <label asp-for="Policy.MaxReservations"></label>
-                <input asp-for="Policy.MaxReservations" type="number" min="1" step="1" inputmode="numeric" />
+                <input asp-for="Policy.MaxReservations" type="number" min="1" max="10" step="1" inputmode="numeric" />
                 <span class="field__error" asp-validation-for="Policy.MaxReservations"></span>
             </div>
 

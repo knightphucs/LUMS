@@ -32,4 +32,5 @@ public class PolicyConfiguration
     public const decimal DefaultDamageFee = 50_000m;
     public const decimal DefaultLossFee = 200_000m;
     public const decimal MaxIncidentFee = 10_000_000m;
+    public const int MaxReservationsLimit = 10;
 }

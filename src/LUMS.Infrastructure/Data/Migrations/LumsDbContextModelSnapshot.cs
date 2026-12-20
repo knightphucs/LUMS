@@ -374,6 +374,63 @@ namespace LUMS.Infrastructure.Migrations
                     b.ToTable("GIAO_DICH_MUON_TRA", (string)null);
                 });
 
+            modelBuilder.Entity("LUMS.Core.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("MaThongBao");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("int")
+                        .HasColumnName("MaTaiKhoan");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NgayTao");
+
+                    b.Property<string>("DedupKey")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("KhoaChongTrung");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("NoiDung");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("NgayDoc");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("LoaiThongBao");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("DuongDan");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "DedupKey")
+                        .IsUnique()
+                        .HasFilter("[KhoaChongTrung] IS NOT NULL");
+
+                    b.HasIndex("AccountId", "ReadAt", "CreatedAt");
+
+                    b.ToTable("THONG_BAO", (string)null);
+                });
+
             modelBuilder.Entity("LUMS.Core.Entities.PolicyConfiguration", b =>
                 {
                     b.Property<int>("Id")
@@ -595,6 +652,17 @@ namespace LUMS.Infrastructure.Migrations
                     b.Navigation("Librarian");
 
                     b.Navigation("Reader");
+                });
+
+            modelBuilder.Entity("LUMS.Core.Entities.Notification", b =>
+                {
+                    b.HasOne("LUMS.Core.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("LUMS.Core.Entities.PolicyConfiguration", b =>

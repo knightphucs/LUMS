@@ -44,9 +44,9 @@ public async Task UpdateAsync(
         errors[nameof(request.MaxBooksPerReader)] =
             "Số sách mượn cùng lúc phải từ 1 đến 20.";
 
-    if (request.MaxReservations < 1)
+    if (request.MaxReservations < 1 || request.MaxReservations > PolicyConfiguration.MaxReservationsLimit)
         errors[nameof(request.MaxReservations)] =
-            "Số lượt đặt trước tối đa phải lớn hơn 0.";
+            $"Số lượt đặt trước tối đa phải từ 1 đến {PolicyConfiguration.MaxReservationsLimit}.";
 
     if (request.FinePerDay <= 0 || request.FinePerDay > 1_000_000)
         errors[nameof(request.FinePerDay)] =

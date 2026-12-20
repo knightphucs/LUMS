@@ -24,6 +24,8 @@ public class FineService : IFineService
     private readonly ISystemLogRepository _logs;
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
+    private readonly INotificationRepository _notifications;
+    private readonly IAccountRepository _accounts;
 
     public FineService(
         IFineRepository fines,
@@ -32,8 +34,12 @@ public class FineService : IFineService
         IPolicyRepository policies,
         ISystemLogRepository logs,
         IUnitOfWork uow,
-        IClock clock)
+        IClock clock,
+        INotificationRepository notifications,
+        IAccountRepository accounts)
     {
+        _notifications = notifications;
+        _accounts = accounts;
         _fines = fines;
         _loans = loans;
         _books = books;
@@ -115,6 +121,18 @@ public class FineService : IFineService
             }, ct);
         }
 
+        var totalFine = request.Amount + (preview.OverdueDays > 0 ? preview.OverdueFine : 0m);
+        await _notifications.AddAsync(NotificationFactory.Create(
+            loan.ReaderId, NotificationType.PhieuPhat,
+            $"Bạn có phiếu phạt sách {TypeName(request.Type).ToLowerInvariant()} \"{preview.BookTitle}\": {FormatMoney(totalFine)}. Vui lòng thanh toán tại quầy.",
+            NotificationFactory.LoansUrl, now), ct);
+
+        await NotificationFactory.AddForRolesAsync(
+            _accounts, _notifications, NotificationFactory.AdminRoles, NotificationType.SachHongMat,
+            $"Ghi nhận sách {TypeName(request.Type).ToLowerInvariant()}: \"{preview.BookTitle}\" ({loan.CopyId}), " +
+            $"Độc giả {preview.ReaderName} ({preview.ReaderCode}), phạt {FormatMoney(totalFine)}.",
+            "/Staff/Fines", now, excludeAccountId: librarianId, ct: ct);
+
         var defaultFee = preview.DefaultFee(request.Type);
         var adjusted = request.Amount == defaultFee ? string.Empty : $" (phí mặc định {FormatMoney(defaultFee)})";
         await _logs.AddAsync(new SystemLog
@@ -178,6 +196,10 @@ public class FineService : IFineService
             RelatedObject = $"Fine:{fine.Id}",
             Timestamp = now
         }, ct);
+        await _notifications.AddAsync(NotificationFactory.Create(
+            fine.ReaderId, NotificationType.DaThanhToan,
+            $"Đã ghi nhận bạn thanh toán phiếu phạt #{fine.Id} ({FormatMoney(fine.Amount)}).",
+            null, now), ct);
 
         await _uow.SaveChangesAsync(ct);
     }

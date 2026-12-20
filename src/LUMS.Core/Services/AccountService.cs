@@ -13,6 +13,8 @@ public sealed class AccountService(
     IAccountRepository accounts, ISystemLogRepository logs,
     IPasswordHasher hasher, IUnitOfWork uow, IClock clock) : IAccountService
 {
+    public const int MaxBulkApprove = 100;
+
     public Task<PagedResult<ManagedAccountDto>> SearchAsync(AccountSearchCriteria criteria, CancellationToken ct = default)
     {
         if ((criteria.Role is Role role && !Enum.IsDefined(role)) ||
@@ -113,6 +115,36 @@ public sealed class AccountService(
 
     public Task<ManagedAccountDto> ApproveAsync(int id, int adminId, CancellationToken ct = default) =>
         ChangeStatusAsync(id, adminId, AccountStatus.HoatDong, "Duyệt", AccountStatus.ChoXacNhan, ct);
+
+    public async Task<BulkApproveResult> ApproveManyAsync(
+        IReadOnlyCollection<int> ids, int adminId, CancellationToken ct = default)
+    {
+        await RequireActiveAdminAsync(adminId, ct);
+        var distinct = ids.Distinct().ToList();
+        if (distinct.Count == 0)
+            throw new DomainException("Hãy chọn ít nhất một tài khoản để duyệt.");
+        if (distinct.Count > MaxBulkApprove)
+            throw new DomainException($"Mỗi lần chỉ duyệt tối đa {MaxBulkApprove} tài khoản.");
+
+        var approved = 0;
+        foreach (var id in distinct)
+        {
+            try
+            {
+                var before = await accounts.GetByIdAsync(id, ct);
+                if (before?.Status != AccountStatus.ChoXacNhan)
+                    continue;
+                await ApproveAsync(id, adminId, ct);
+                approved++;
+            }
+            catch (DomainException)
+            {
+                // Tài khoản đổi trạng thái giữa chừng: bỏ qua, các tài khoản còn lại vẫn được duyệt.
+            }
+        }
+
+        return new BulkApproveResult(approved, distinct.Count - approved);
+    }
 
     private Task<ManagedAccountDto> ChangeStatusAsync(
         int id, int adminId, AccountStatus status, string action, AccountStatus? requiredStatus, CancellationToken ct) =>

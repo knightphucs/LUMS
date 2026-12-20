@@ -1,0 +1,69 @@
+@model PagedResult<ManagedAccountDto>
+@{
+    ViewData["Title"] = "Duyệt tài khoản hàng loạt";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+}
+
+@if (!string.IsNullOrEmpty(flash))
+{
+    <div class="alert alert--ok" role="status">@flash</div>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
+
+<h2 class="panel__title panel__title--lg">Tài khoản chờ duyệt <span class="muted small">(@Model.TotalCount)</span></h2>
+<p class="muted small">Tích chọn các đăng ký hợp lệ rồi duyệt một lượt. Mỗi tài khoản được duyệt đều ghi vào nhật ký hệ thống.</p>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="empty"><p><strong>Không có tài khoản nào đang chờ duyệt.</strong></p></div>
+}
+else
+{
+    <form method="post" asp-action="ApproveAccounts" data-confirm="Duyệt các tài khoản đã chọn?">
+        <div class="toolbar">
+            <label><input type="checkbox" data-select-all /> Chọn tất cả</label>
+            <span class="toolbar__spacer"></span>
+            <button type="submit" class="btn btn--primary">Duyệt các tài khoản đã chọn</button>
+        </div>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th><span class="sr-only">Chọn</span></th><th>MSSV / Mã NV</th><th>Họ tên</th><th>Email</th><th>Đăng ký lúc</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Items)
+                    {
+                        <tr>
+                            <td><input type="checkbox" name="ids" value="@a.Id" data-select-row aria-label="Chọn @a.FullName" /></td>
+                            <td>@a.Code</td>
+                            <td>@a.FullName</td>
+                            <td>@a.Email</td>
+                            <td class="nowrap">@DisplayText.DateTimeText(a.CreatedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+    @if (Model.TotalCount > Model.Items.Count)
+    {
+        <p class="muted small">Đang hiển thị @Model.Items.Count / @Model.TotalCount đăng ký đầu tiên; duyệt xong sẽ thấy tiếp các đăng ký còn lại.</p>
+    }
+}
+
+<p><a asp-action="Accounts">&larr; Về quản lý tài khoản</a></p>
+
+<script>
+    (function () {
+        var all = document.querySelector('[data-select-all]');
+        if (!all) return;
+        all.addEventListener('change', function () {
+            document.querySelectorAll('[data-select-row]').forEach(function (c) { c.checked = all.checked; });
+        });
+    })();
+</script>

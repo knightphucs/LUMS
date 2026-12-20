@@ -34,6 +34,19 @@ public class StaffController : Controller
         _reservations = reservations;
     }
 
+    // GET /Staff/Tasks — bảng "Việc cần làm hôm nay": quá hạn, giữ chỗ chờ nhận, phiếu phạt chưa thu
+    [HttpGet]
+    public async Task<IActionResult> Tasks([FromServices] IStaffTaskService tasks, CancellationToken ct) =>
+        View(await tasks.GetAsync(ct));
+
+    // GET /Staff/ExportOverdue — danh sách khoản quá hạn ra Excel để nhắc Độc giả
+    [HttpGet]
+    public async Task<IActionResult> ExportOverdue([FromServices] IExportService exports, CancellationToken ct)
+    {
+        var file = await exports.ExportOverdueLoansAsync(ct);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
     // GET /Staff/Circulation?readerCode=  (FR-02-01 / FR-02-02, Wireframe 04) — màn hình quầy, danh sách quét trống.
     [HttpGet]
     public async Task<IActionResult> Circulation(string? readerCode, Guid? receiptId, CancellationToken ct) =>

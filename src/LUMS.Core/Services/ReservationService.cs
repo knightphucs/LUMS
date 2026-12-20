@@ -21,6 +21,7 @@ public class ReservationService : IReservationService
     private readonly ISystemLogRepository _logs;
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
+    private readonly INotificationRepository _notifications;
 
     public ReservationService(
         IReservationRepository reservations,
@@ -29,8 +30,10 @@ public class ReservationService : IReservationService
         IPolicyRepository policies,
         ISystemLogRepository logs,
         IUnitOfWork uow,
-        IClock clock)
+        IClock clock,
+        INotificationRepository notifications)
     {
+        _notifications = notifications;
         _reservations = reservations;
         _books = books;
         _loans = loans;
@@ -115,7 +118,7 @@ public class ReservationService : IReservationService
 
         // Lượt đang giữ bản sao → bản sao chuyển cho người kế tiếp (hoặc về "Sẵn sàng"); sau đó đánh lại hạng.
         var note = wasHolding
-            ? await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, _clock.Today, ct)
+            ? await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, _clock.Today, ct, Audit())
             : string.Empty;
         await ReservationQueue.RenumberAsync(_reservations, reservation.BookTitleId, ct);
 
@@ -145,7 +148,7 @@ public class ReservationService : IReservationService
             reservation.HoldUntil = null;
 
             // Bản sao đang giữ cho lượt này chuyển cho người kế tiếp trong hàng chờ, hoặc về "Sẵn sàng".
-            var note = await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, today, ct);
+            var note = await ReservationQueue.ReleaseHoldAsync(_reservations, _books, reservation.BookTitleId, today, ct, Audit());
             await ReservationQueue.RenumberAsync(_reservations, reservation.BookTitleId, ct);
 
             await _logs.AddAsync(new SystemLog
@@ -155,6 +158,10 @@ public class ReservationService : IReservationService
                 RelatedObject = $"Reservation:{reservation.Id}",
                 Timestamp = _clock.Now
             }, ct);
+            await _notifications.AddAsync(NotificationFactory.Create(
+                reservation.ReaderId, NotificationType.HetHanGiuCho,
+                $"Lượt giữ chỗ sách \"{reservation.BookTitle?.Title}\" đã hết hạn vì quá {Reservation.HoldDays} ngày chưa nhận. Bạn có thể đặt trước lại.",
+                NotificationFactory.ReservationsUrl, _clock.Now), ct);
         }
 
         await _uow.SaveChangesAsync(ct);
@@ -200,6 +207,8 @@ public class ReservationService : IReservationService
 
         return (book, null);
     }
+
+    private QueueAudit Audit() => new(_logs, _notifications, _clock.Now);
 
     private static ReservationDto ToDto(Reservation r, string title) =>
         new(r.Id, r.BookTitleId, title, r.Status, r.QueuePosition, r.ReservedAt, r.HoldUntil);
