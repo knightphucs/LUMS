@@ -6,6 +6,9 @@ public record ManagedAccountDto(
     int Id, string FullName, string Email, string Code, Role Role,
     AccountStatus Status, ReaderType? ReaderType, DateTime CreatedAt);
 
+/// <summary>Kết quả duyệt hàng loạt: số tài khoản được duyệt và số bị bỏ qua.</summary>
+public record BulkApproveResult(int Approved, int Skipped);
+
 public record AccountAccessDto(Role Role, AccountStatus Status, string Code);
 
 public class AccountSearchCriteria

@@ -1,0 +1,61 @@
+@model NotificationsViewModel
+@{
+    ViewData["Title"] = "Thông báo";
+    var flash = TempData["Flash"] as string;
+    var error = TempData["Error"] as string;
+}
+
+<div class="notifications">
+    <h1 class="page-title">Thông báo @if (Model.Unread > 0) { <span class="badge badge--danger">@Model.Unread chưa đọc</span> }</h1>
+
+    @if (!string.IsNullOrEmpty(flash))
+    {
+        <div class="alert alert--ok" role="status">@flash</div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert--danger" role="alert">@error</div>
+    }
+
+    @if (Model.Result.TotalCount == 0)
+    {
+        <div class="empty">
+            <p><strong>Bạn chưa có thông báo nào.</strong></p>
+            @if (User.IsInRole(AppRoles.Reader))
+            {
+                <p>Thư viện sẽ báo khi sách sắp đến hạn, sách đặt trước sẵn sàng hoặc có phiếu phạt.</p>
+            }
+            else
+            {
+                <p>Hệ thống sẽ báo khi có khoản mượn quá hạn, tài khoản mới chờ duyệt hoặc sách bị hỏng/mất.</p>
+            }
+        </div>
+    }
+    else
+    {
+        @if (Model.Unread > 0)
+        {
+            <form method="post" asp-action="MarkAllRead" class="notifications__bulk">
+                <button type="submit" class="btn btn--outline-muted btn--sm">Đánh dấu tất cả đã đọc</button>
+            </form>
+        }
+
+        <ul class="notification-list">
+            @foreach (var n in Model.Result.Items)
+            {
+                <li class="notification-list__item @(n.IsRead ? "" : "is-unread")">
+                    <span class="badge @DisplayText.NotificationBadge(n.Type)">@DisplayText.NotificationName(n.Type)</span>
+                    <div class="notification-list__body">
+                        <div>@n.Message</div>
+                        <div class="muted small">@DisplayText.DateTimeText(n.CreatedAt)</div>
+                    </div>
+                    <form method="post" asp-action="Open" asp-route-id="@n.Id">
+                        <button type="submit" class="btn btn--outline-muted btn--sm">@(n.Url is null ? "Đã hiểu" : "Xem")</button>
+                    </form>
+                </li>
+            }
+        </ul>
+
+        <partial name="_Pager" model="Model.Pager" />
+    }
+</div>

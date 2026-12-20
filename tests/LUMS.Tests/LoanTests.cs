@@ -59,6 +59,21 @@ public class LoanTests
     }
 
     [Fact]
+    public void Renew_AfterMaxRenewals_ThrowsDomainException()
+    {
+        var loan = NewLoan(Today.AddDays(2));
+        loan.Renew(Today, 14, false);
+        loan.Renew(Today, 14, false);
+        var due = loan.DueDate;
+
+        var ex = Assert.Throws<DomainException>(() => loan.Renew(Today, 14, false));
+
+        Assert.Contains("tối đa 2 lần", ex.Message);
+        Assert.Equal(Loan.MaxRenewals, loan.RenewalCount);
+        Assert.Equal(due, loan.DueDate);
+    }
+
+    [Fact]
     public void GetOverdueDays_CountsDaysAfterDueDate()
     {
         Assert.Equal(3, NewLoan(Today.AddDays(-3)).GetOverdueDays(Today));

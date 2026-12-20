@@ -21,9 +21,17 @@ public class BookService : IBookService
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
     private readonly IFileStorage _files;
+    private readonly IReservationRepository _reservations;
+    private readonly ISystemLogRepository _logs;
+    private readonly INotificationRepository _notifications;
 
-    public BookService(IBookRepository books, IUnitOfWork uow, IClock clock, IFileStorage files)
+    public BookService(
+        IBookRepository books, IUnitOfWork uow, IClock clock, IFileStorage files,
+        IReservationRepository reservations, ISystemLogRepository logs, INotificationRepository notifications)
     {
+        _notifications = notifications;
+        _reservations = reservations;
+        _logs = logs;
         _books = books;
         _uow = uow;
         _clock = clock;
@@ -143,6 +151,22 @@ public class BookService : IBookService
             var copy = NewCopy(prefix, i, book.DefaultShelf, now);
             book.Copies.Add(copy);
             created.Add(copy.Id);
+
+            // Có người đang chờ sách này: bản sao mới được giữ cho người đứng đầu hàng chờ (FR-01-05),
+            // không để bản "Sẵn sàng" bị người khác mượn chen ngang.
+            var held = await ReservationQueue.PromoteNextAsync(
+                _reservations, book.Id, _clock.Today, ct, new QueueAudit(_logs, _notifications, now));
+            if (held is not null)
+            {
+                copy.Status = CopyStatus.DangGiuCho;
+                await _logs.AddAsync(new SystemLog
+                {
+                    AccountId = held.ReaderId,
+                    Action = $"Bản sao mới {copy.Id} được giữ cho lượt đặt trước sách \"{book.Title}\" (hạng đầu hàng chờ)",
+                    RelatedObject = $"Reservation:{held.Id}",
+                    Timestamp = now
+                }, ct);
+            }
         }
 
         await _uow.SaveChangesAsync(ct);

@@ -15,9 +15,13 @@ public class AuthService : IAuthService
     private readonly IPasswordHasher _hasher;
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
+    private readonly INotificationRepository _notifications;
 
-    public AuthService(IAccountRepository accounts, IPasswordHasher hasher, IUnitOfWork uow, IClock clock)
+    public AuthService(
+        IAccountRepository accounts, IPasswordHasher hasher, IUnitOfWork uow, IClock clock,
+        INotificationRepository notifications)
     {
+        _notifications = notifications;
         _accounts = accounts;
         _hasher = hasher;
         _uow = uow;
@@ -126,6 +130,10 @@ public class AuthService : IAuthService
     };
 
     await _accounts.AddAsync(account, ct);
+    await NotificationFactory.AddForRolesAsync(
+        _accounts, _notifications, NotificationFactory.AdminRoles, NotificationType.TaiKhoanCho,
+        $"Tài khoản mới chờ duyệt: {fullName} ({code}).",
+        "/Admin/PendingAccounts", _clock.Now, ct: ct);
     await _uow.SaveChangesAsync(ct);
 
     return RegisterResult.Success();

@@ -15,7 +15,7 @@ public class PolicyForm
     public int? MaxBooksPerReader { get; set; }
 
     [Required(ErrorMessage = "Nhập số lượt đặt trước tối đa.")]
-    [Range(1, int.MaxValue, ErrorMessage = "Số lượt đặt trước phải lớn hơn 0.")]
+    [Range(1, LUMS.Core.Entities.PolicyConfiguration.MaxReservationsLimit, ErrorMessage = "Số lượt đặt trước phải từ 1 đến 10.")]
     [Display(Name = "Số lượt đặt trước tối đa")]
     public int? MaxReservations { get; set; }
 

@@ -14,10 +14,11 @@ public class ReservationHoldExpiryTests
     private readonly FakeBookRepository _books = new();
     private readonly FakeSystemLogRepository _logs = new();
     private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 12, 14, 9, 0, 0));
 
     private ReservationService CreateSut() =>
-        new(_reservations, _books, new FakeLoanRepository(), new FakePolicyRepository(), _logs, _uow, _clock);
+        new(_reservations, _books, new FakeLoanRepository(), new FakePolicyRepository(), _logs, _uow, _clock, _notifications);
 
     private BookTitle AddBook(params CopyStatus[] copies)
     {
@@ -81,6 +82,19 @@ public class ReservationHoldExpiryTests
         Assert.Equal(_clock.Today.AddDays(Reservation.HoldDays), next.HoldUntil);
         Assert.Equal(1, after.QueuePosition);
         Assert.Equal(CopyStatus.DangGiuCho, book.Copies.Single().Status);
+    }
+
+    [Fact]
+    public async Task ExpireOverdueHolds_NotifiesExpiredReaderAndNextReader()
+    {
+        AddBook(CopyStatus.DangGiuCho);
+        AddReservation(1, 10, ReservationStatus.SanSangNhanSach, holdUntil: _clock.Today.AddDays(-1));
+        AddReservation(2, 20, ReservationStatus.DangCho, queuePosition: 1);
+
+        await CreateSut().ExpireOverdueHoldsAsync();
+
+        Assert.Contains(_notifications.Items, n => n.AccountId == 10 && n.Type == NotificationType.HetHanGiuCho);
+        Assert.Contains(_notifications.Items, n => n.AccountId == 20 && n.Type == NotificationType.SachSanSang);
     }
 
     [Fact]

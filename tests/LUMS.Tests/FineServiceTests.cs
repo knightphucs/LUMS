@@ -20,10 +20,12 @@ public class FineServiceTests
     private readonly FakePolicyRepository _policies = new();
     private readonly FakeSystemLogRepository _logs = new();
     private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeNotificationRepository _notifications = new();
+    private readonly FakeAccountRepository _accounts = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 12, 15, 9, 0, 0));
     private readonly Account _reader = new() { Id = ReaderId, Code = "22300123", FullName = "Nguyễn Văn A", Email = "a@sv.edu.vn" };
 
-    private FineService CreateSut() => new(_fines, _loans, _books, _policies, _logs, _uow, _clock);
+    private FineService CreateSut() => new(_fines, _loans, _books, _policies, _logs, _uow, _clock, _notifications, _accounts);
 
     private void UsePolicy(decimal damage = 60_000m, decimal loss = 250_000m, decimal perDay = 5_000m) =>
         _policies.Items.Add(new PolicyConfiguration
@@ -221,6 +223,49 @@ public class FineServiceTests
         };
         _fines.Items.Add(fine);
         return fine;
+    }
+
+    [Fact]
+    public async Task MarkPaidAsync_NotifiesReader()
+    {
+        AddFine(5, PaymentStatus.ChuaThanhToan, amount: 50_000m);
+
+        await CreateSut().MarkPaidAsync(5, LibrarianId);
+
+        var n = Assert.Single(_notifications.Items);
+        Assert.Equal(ReaderId, n.AccountId);
+        Assert.Equal(NotificationType.DaThanhToan, n.Type);
+        Assert.Contains("50.000đ", n.Message);
+    }
+
+    [Fact]
+    public async Task RecordIncidentAsync_NotifiesAdminsExceptTheRecordingLibrarian()
+    {
+        UsePolicy();
+        AddOpenLoan(dueInDays: 5);
+        _accounts.Items.Add(new Account { Id = 1, Role = Role.Admin, Status = AccountStatus.HoatDong });
+        _accounts.Items.Add(new Account { Id = LibrarianId, Role = Role.Admin, Status = AccountStatus.HoatDong });
+        _accounts.Items.Add(new Account { Id = 3, Role = Role.ThuThu, Status = AccountStatus.HoatDong });
+
+        await CreateSut().RecordIncidentAsync(Request(FineType.Hong, 80_000m), LibrarianId);
+
+        var n = Assert.Single(_notifications.Items, x => x.Type == NotificationType.SachHongMat);
+        Assert.Equal(1, n.AccountId);
+        Assert.Contains("80.000đ", n.Message);
+    }
+
+    [Fact]
+    public async Task RecordIncidentAsync_NotifiesReaderWithTotalFine()
+    {
+        UsePolicy();
+        AddOpenLoan(dueInDays: 5);
+
+        await CreateSut().RecordIncidentAsync(Request(FineType.Hong, 80_000m), LibrarianId);
+
+        var n = Assert.Single(_notifications.Items);
+        Assert.Equal(ReaderId, n.AccountId);
+        Assert.Equal(NotificationType.PhieuPhat, n.Type);
+        Assert.Contains("80.000đ", n.Message);
     }
 
     [Fact]

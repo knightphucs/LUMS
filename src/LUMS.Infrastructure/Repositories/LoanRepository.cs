@@ -55,6 +55,50 @@ public class LoanRepository : EfRepository<Loan>, ILoanRepository
             .Select(g => new MonthlyLoanCount(g.Key.Year, g.Key.Month, g.Count()))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Loan>> GetOpenDueByAsync(DateOnly dueOnOrBefore, CancellationToken ct = default) =>
+        await Db.Loans.AsNoTracking()
+            .Include(l => l.Reader)
+            .Include(l => l.Copy).ThenInclude(c => c.BookTitle)
+            .Where(l => l.Status != LoanStatus.DaTra && l.ReturnedDate == null
+                        && l.DueDate <= dueOnOrBefore && l.Reader.Status == AccountStatus.HoatDong)
+            .OrderBy(l => l.DueDate).ThenBy(l => l.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Loan>> GetOverdueOpenAsync(DateOnly today, int take, CancellationToken ct = default) =>
+        await Db.Loans.AsNoTracking()
+            .Include(l => l.Reader)
+            .Where(l => l.Status != LoanStatus.DaTra && l.ReturnedDate == null && l.DueDate < today)
+            .OrderBy(l => l.DueDate).ThenBy(l => l.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public Task<int> CountBorrowedBetweenAsync(DateTime from, DateTime toExclusive, CancellationToken ct = default) =>
+        Db.Loans.CountAsync(l => l.BorrowedAt >= from && l.BorrowedAt < toExclusive, ct);
+
+    public Task<int> CountReturnedBetweenAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        Db.Loans.CountAsync(l => l.ReturnedDate != null && l.ReturnedDate >= from && l.ReturnedDate <= to, ct);
+
+    public async Task<IReadOnlyList<BookBorrowCount>> GetTopBorrowedAsync(
+        DateTime from, DateTime toExclusive, int take, CancellationToken ct = default)
+    {
+        var top = await Db.Loans.AsNoTracking()
+            .Where(l => l.BorrowedAt >= from && l.BorrowedAt < toExclusive)
+            .GroupBy(l => l.Copy.BookTitleId)
+            .Select(g => new { BookTitleId = g.Key, Count = g.Count() })
+            .OrderByDescending(x => x.Count).ThenBy(x => x.BookTitleId)
+            .Take(take)
+            .ToListAsync(ct);
+        var ids = top.Select(t => t.BookTitleId).ToList();
+        var titles = await Db.BookTitles.AsNoTracking()
+            .Where(b => ids.Contains(b.Id))
+            .Select(b => new { b.Id, b.Title, b.Author })
+            .ToDictionaryAsync(b => b.Id, ct);
+        return top
+            .Where(t => titles.ContainsKey(t.BookTitleId))
+            .Select(t => new BookBorrowCount(t.BookTitleId, titles[t.BookTitleId].Title, titles[t.BookTitleId].Author, t.Count))
+            .ToList();
+    }
+
     public async Task<PagedResult<Loan>> SearchAsync(
         LoanListStatus status, string? keyword, int? year, int? month, DateOnly today,
         int page, int pageSize, CancellationToken ct = default)

@@ -1,0 +1,3 @@
+@{
+    Layout = User.IsInRole(AppRoles.Reader) ? "_ReaderLayout" : "_StaffLayout";
+}

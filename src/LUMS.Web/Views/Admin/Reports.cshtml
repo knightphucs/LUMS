@@ -1,0 +1,116 @@
+@model ReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo hoạt động";
+    var r = Model.Report;
+    var error = TempData["Error"] as string;
+}
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert--danger" role="alert">@error</div>
+}
+
+<h2 class="panel__title panel__title--lg">Báo cáo hoạt động thư viện</h2>
+
+<form method="get" asp-action="Reports" class="report-range">
+    <label class="toolbar__label" for="rp-from">Từ ngày</label>
+    <input id="rp-from" class="toolbar__date" name="from" type="date" value="@r.From.ToString("yyyy-MM-dd")" />
+    <label class="toolbar__label" for="rp-to">Đến ngày</label>
+    <input id="rp-to" class="toolbar__date" name="to" type="date" value="@r.To.ToString("yyyy-MM-dd")" />
+    <button type="submit" class="btn btn--outline-muted">Xem báo cáo</button>
+    <a class="btn btn--primary" asp-action="ExportReport" asp-route-from="@r.From.ToString("yyyy-MM-dd")" asp-route-to="@r.To.ToString("yyyy-MM-dd")">Xuất Excel</a>
+</form>
+
+<section class="stat-row" aria-label="Chỉ số trong kỳ">
+    <div class="stat">
+        <div class="stat__label">Lượt mượn trong kỳ</div>
+        <div class="stat__value">@r.Summary.Borrowed.ToString("N0")</div>
+    </div>
+    <div class="stat">
+        <div class="stat__label">Lượt trả trong kỳ</div>
+        <div class="stat__value">@r.Summary.Returned.ToString("N0")</div>
+    </div>
+    <div class="stat">
+        <div class="stat__label">Phạt lập / đã thu</div>
+        <div class="stat__value">@DisplayText.Money(r.Summary.FinesIssued)</div>
+        <span class="stat__hint text-ok">Đã thu: @DisplayText.Money(r.Summary.FinesCollected)</span>
+    </div>
+    <a class="stat stat--link" asp-controller="Staff" asp-action="Loans" asp-route-status="@LoanListStatus.QuaHan">
+        <div class="stat__label">Đang quá hạn (hiện tại)</div>
+        <div class="stat__value text-danger">@r.Summary.OverdueNow.ToString("N0")</div>
+        <span class="stat__hint">Xem danh sách &rarr;</span>
+    </a>
+</section>
+
+<div class="report-grid">
+    <section class="panel" aria-labelledby="rp-top">
+        <h3 id="rp-top" class="panel__title">Sách được mượn nhiều nhất</h3>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>#</th><th>Tên sách</th><th>Tác giả</th><th class="num">Lượt</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < r.TopBooks.Count; i++)
+                    {
+                        var b = r.TopBooks[i];
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td><a asp-controller="Books" asp-action="Details" asp-route-id="@b.BookTitleId">@b.Title</a></td>
+                            <td>@b.Author</td>
+                            <td class="num">@b.Count</td>
+                        </tr>
+                    }
+                    @if (r.TopBooks.Count == 0)
+                    {
+                        <tr><td colspan="4" class="muted center">Chưa có lượt mượn trong kỳ.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="rp-overdue">
+        <h3 id="rp-overdue" class="panel__title">Độc giả đang quá hạn</h3>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Độc giả</th><th class="num">Khoản</th><th class="num">Trễ tối đa</th><th class="num">Phạt tạm tính</th></tr></thead>
+                <tbody>
+                    @foreach (var o in r.OverdueReaders)
+                    {
+                        <tr>
+                            <td>@o.ReaderName <span class="muted small">(@o.ReaderCode)</span></td>
+                            <td class="num">@o.OverdueLoans</td>
+                            <td class="num">@o.MaxOverdueDays ngày</td>
+                            <td class="num">@DisplayText.Money(o.AccruedFine)</td>
+                        </tr>
+                    }
+                    @if (r.OverdueReaders.Count == 0)
+                    {
+                        <tr><td colspan="4" class="muted center">Không có độc giả quá hạn.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" aria-labelledby="rp-months">
+        <h3 id="rp-months" class="panel__title">Theo tháng</h3>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Tháng</th><th class="num">Lượt mượn</th><th class="num">Phạt đã thu</th></tr></thead>
+                <tbody>
+                    @foreach (var m in r.Months)
+                    {
+                        <tr>
+                            <td>@m.Month.ToString("00")/@m.Year</td>
+                            <td class="num">@m.Borrowed</td>
+                            <td class="num">@DisplayText.Money(m.FinesCollected)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Lượt mượn tính cả tháng; tiền phạt chỉ tính trong khoảng ngày đã chọn.</p>
+    </section>
+</div>
+
+<p class="muted small">Lập lúc @DisplayText.DateTimeText(r.GeneratedAt). Khoảng báo cáo tối đa 366 ngày.</p>

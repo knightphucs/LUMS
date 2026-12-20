@@ -64,6 +64,12 @@ public sealed class FakeAccountRepository : IAccountRepository
         Items.Remove(entity);
     }
 
+    public Task<IReadOnlyList<int>> GetActiveIdsByRolesAsync(
+        IReadOnlyCollection<Role> roles, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<int>>(Items
+            .Where(a => a.Status == AccountStatus.HoatDong && roles.Contains(a.Role))
+            .Select(a => a.Id).ToList());
+
     public Task<int> CountAsync(CancellationToken ct = default)
     {
         return Task.FromResult(Items.Count);

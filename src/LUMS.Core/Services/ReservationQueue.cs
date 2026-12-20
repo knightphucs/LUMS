@@ -39,20 +39,63 @@ public static class ReservationQueue
     /// và các lượt còn lại được đánh lại hạng. Trả về lượt được chuyển, hoặc null nếu hàng chờ trống.
     /// </summary>
     public static async Task<Reservation?> PromoteNextAsync(
-        IReservationRepository reservations, int bookTitleId, DateOnly today, CancellationToken ct)
+        IReservationRepository reservations, int bookTitleId, DateOnly today, CancellationToken ct,
+        QueueAudit? audit = null)
     {
         var queue = await LoadPendingAsync(reservations, bookTitleId, ct);
-        if (queue.Count == 0)
+
+        // Độc giả bị khóa / chưa xác nhận không thể nhận sách: lượt của họ bị hủy khi đến lượt, hàng chờ chuyển cho người kế tiếp.
+        Reservation? next = null;
+        var remaining = new List<Reservation>();
+        foreach (var reservation in queue)
+        {
+            if (!CanReceiveHold(reservation))
+            {
+                reservation.Status = ReservationStatus.DaHuy;
+                reservation.HoldUntil = null;
+                if (audit is not null)
+                {
+                    await audit.Logs.AddAsync(new SystemLog
+                    {
+                        AccountId = reservation.ReaderId,
+                        Action = $"Hủy lượt đặt trước sách \"{reservation.BookTitle?.Title}\" khi đến lượt: tài khoản Độc giả không còn hoạt động",
+                        RelatedObject = $"Reservation:{reservation.Id}",
+                        Timestamp = audit.Now
+                    }, ct);
+                }
+            }
+            else if (next is null)
+            {
+                next = reservation;
+            }
+            else
+            {
+                remaining.Add(reservation);
+            }
+        }
+
+        if (next is null)
         {
             return null;
         }
 
-        var next = queue[0];
         next.Status = ReservationStatus.SanSangNhanSach;
         next.HoldUntil = today.AddDays(Reservation.HoldDays);
-        Renumber(queue.Skip(1).ToList());
+        next.QueuePosition = 1;
+        if (audit is not null)
+        {
+            await audit.Notifications.AddAsync(NotificationFactory.Create(
+                next.ReaderId, NotificationType.SachSanSang,
+                $"Sách \"{next.BookTitle?.Title}\" đã sẵn sàng cho bạn. Vui lòng đến quầy nhận trước ngày {next.HoldUntil:dd/MM/yyyy}.",
+                NotificationFactory.ReservationsUrl, audit.Now), ct);
+        }
+        Renumber(remaining);
         return next;
     }
+
+    /// <summary>Chỉ Độc giả đang hoạt động mới được giữ chỗ (Reader chưa nạp thì coi là hợp lệ).</summary>
+    private static bool CanReceiveHold(Reservation reservation) =>
+        reservation.Reader is null || reservation.Reader.Status == AccountStatus.HoatDong;
 
     /// <summary>
     /// Một bản sao "Đang giữ chỗ" không còn dành cho lượt cũ (lượt bị hủy hoặc Độc giả đã mượn bản sao khác):
@@ -60,9 +103,10 @@ public static class ReservationQueue
     /// Trả về ghi chú cho SystemLog.
     /// </summary>
     public static async Task<string> ReleaseHoldAsync(
-        IReservationRepository reservations, IBookRepository books, int bookTitleId, DateOnly today, CancellationToken ct)
+        IReservationRepository reservations, IBookRepository books, int bookTitleId, DateOnly today, CancellationToken ct,
+        QueueAudit? audit = null)
     {
-        if (await PromoteNextAsync(reservations, bookTitleId, today, ct) is not null)
+        if (await PromoteNextAsync(reservations, bookTitleId, today, ct, audit) is not null)
         {
             return "; chuyển bản sao đang giữ cho lượt kế tiếp trong hàng chờ";
         }

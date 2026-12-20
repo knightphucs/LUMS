@@ -56,3 +56,17 @@ public enum PaymentStatus
     ChuaThanhToan,
     DaThanhToan
 }
+
+public enum NotificationType
+{
+    MuonSach,
+    SapDenHan,
+    QuaHan,
+    SachSanSang,
+    HetHanGiuCho,
+    PhieuPhat,
+    DaThanhToan,
+    TaiKhoanCho,
+    TongHopQuaHan,
+    SachHongMat
+}

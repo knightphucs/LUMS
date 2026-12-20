@@ -7,6 +7,11 @@
 <div class="my-loans">
     <h1 class="page-title">Lịch sử mượn (@Model.Result.TotalCount lượt)</h1>
 
+    @if (Model.Result.TotalCount > 0)
+    {
+        <p><a class="btn btn--outline-muted" asp-action="ExportHistory">Xuất Excel</a></p>
+    }
+
     @if (Model.Result.Items.Count == 0)
     {
         <div class="empty">

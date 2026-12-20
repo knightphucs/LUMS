@@ -121,6 +121,30 @@ public static class DisplayText
     public static string PaymentStatusBadge(PaymentStatus status) =>
         status == PaymentStatus.DaThanhToan ? Ok : Danger;
 
+    public static string NotificationName(NotificationType type) => type switch
+    {
+        NotificationType.MuonSach => "Mượn sách",
+        NotificationType.SapDenHan => "Sắp đến hạn",
+        NotificationType.QuaHan => "Quá hạn",
+        NotificationType.SachSanSang => "Sách sẵn sàng",
+        NotificationType.HetHanGiuCho => "Hết hạn giữ chỗ",
+        NotificationType.PhieuPhat => "Phiếu phạt",
+        NotificationType.DaThanhToan => "Đã thanh toán",
+        NotificationType.TaiKhoanCho => "Tài khoản chờ duyệt",
+        NotificationType.TongHopQuaHan => "Tổng hợp quá hạn",
+        NotificationType.SachHongMat => "Sách hỏng/mất",
+        _ => type.ToString()
+    };
+
+    public static string NotificationBadge(NotificationType type) => type switch
+    {
+        NotificationType.QuaHan or NotificationType.PhieuPhat or NotificationType.SachHongMat => Danger,
+        NotificationType.SapDenHan or NotificationType.HetHanGiuCho or NotificationType.TongHopQuaHan
+            or NotificationType.TaiKhoanCho => Warn,
+        NotificationType.SachSanSang or NotificationType.DaThanhToan or NotificationType.MuonSach => Ok,
+        _ => Neutral
+    };
+
     public static string Money(decimal amount) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N0}", amount).Replace(',', '.') + "đ";
 

@@ -26,6 +26,9 @@ builder.Services
 // FR-01-05: định kỳ hủy lượt giữ chỗ quá hạn nhận sách và chuyển bản sao cho người đặt kế tiếp.
 builder.Services.AddHostedService<LUMS.Web.Background.ReservationHoldExpiryWorker>();
 
+// Nhắc hạn trả: định kỳ tạo thông báo cho khoản mượn sắp đến hạn / đã quá hạn.
+builder.Services.AddHostedService<LUMS.Web.Background.LoanReminderWorker>();
+
 // Ảnh bìa / ảnh đại diện lưu ở wwwroot/uploads, phục vụ trực tiếp bằng static files (URL /uploads/...).
 builder.Services.Configure<FileStorageOptions>(o =>
 {

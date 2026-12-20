@@ -23,6 +23,11 @@ public static class DependencyInjection
         services.AddScoped<ISystemLogService, SystemLogService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IInventoryExportService, InventoryExportService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IReminderService, ReminderService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IStaffTaskService, StaffTaskService>();
+        services.AddScoped<IExportService, ExportService>();
 
         return services;
     }

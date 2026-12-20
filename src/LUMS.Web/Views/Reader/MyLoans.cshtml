@@ -8,6 +8,18 @@
 
     <h1 class="page-title">Sách đang mượn (@Model.Loans.Count cuốn)</h1>
 
+    @if (TempData["Error"] is string loanError)
+    {
+        <div class="alert alert--danger" role="alert">@loanError</div>
+    }
+    @if (Model.Loans.Count > 0)
+    {
+        <p>
+            <a class="btn btn--outline-muted" asp-action="DueCalendar"
+               title="Tải lịch .ics, mở bằng Google Calendar, Outlook hoặc lịch điện thoại">Thêm tất cả hạn trả vào lịch</a>
+        </p>
+    }
+
     @if (Model.TotalFine > 0)
     {
         <div class="alert alert--danger" role="alert">
@@ -69,6 +81,8 @@
                                 @DisplayText.Money(loan.OverdueFine)
                             </td>
                             <td>
+                                <a class="btn btn--outline btn--sm" asp-action="DueCalendar" asp-route-loanId="@loan.Id"
+                                   title="Thêm hạn trả vào lịch của bạn">Thêm vào lịch</a>
                                 @if (loan.CanRenew)
                                 {
                                     <button type="button"

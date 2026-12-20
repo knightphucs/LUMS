@@ -14,6 +14,18 @@ public sealed class FakeFineRepository : IFineRepository
                         && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
             .Sum(f => f.Amount));
 
+    public Task<decimal> SumIssuedAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
+        Task.FromResult(Items.Where(f => f.HandledAt >= from && f.HandledAt < to).Sum(f => f.Amount));
+
+    public Task<IReadOnlyList<LUMS.Core.Dtos.MonthlyAmount>> GetCollectedPerMonthAsync(
+        DateTime from, DateTime to, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<LUMS.Core.Dtos.MonthlyAmount>>(Items
+            .Where(f => f.PaymentStatus == PaymentStatus.DaThanhToan
+                        && (f.PaidAt ?? f.HandledAt) >= from && (f.PaidAt ?? f.HandledAt) < to)
+            .GroupBy(f => new { (f.PaidAt ?? f.HandledAt).Year, (f.PaidAt ?? f.HandledAt).Month })
+            .Select(g => new LUMS.Core.Dtos.MonthlyAmount(g.Key.Year, g.Key.Month, g.Sum(f => f.Amount)))
+            .ToList());
+
     public Task<decimal> SumUnpaidByReaderAsync(int readerId, CancellationToken ct = default) =>
         Task.FromResult(Items
             .Where(f => f.ReaderId == readerId && f.PaymentStatus == PaymentStatus.ChuaThanhToan)

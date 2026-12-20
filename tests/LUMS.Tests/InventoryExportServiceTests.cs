@@ -16,7 +16,7 @@ public class InventoryExportServiceTests
     private readonly RecordingExporter _exporter = new();
 
     private InventoryExportService CreateSut() => new(
-        new BookService(_books, new FakeUnitOfWork(), _clock, new FakeFileStorage()), _exporter, _clock);
+        new BookService(_books, new FakeUnitOfWork(), _clock, new FakeFileStorage(), new FakeReservationRepository(), new FakeSystemLogRepository(), new FakeNotificationRepository()), _exporter, _clock);
 
     private void AddBook(int id, string title, string category = "CNTT", bool available = true) =>
         _books.Items.Add(new BookTitle

@@ -19,10 +19,11 @@ public class ReservationServiceTests
     private readonly FakePolicyRepository _policies = new();
     private readonly FakeSystemLogRepository _logs = new();
     private readonly FakeUnitOfWork _uow = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly FakeClock _clock = new(new DateTime(2026, 12, 15, 9, 0, 0));
 
     private ReservationService CreateSut() =>
-        new(_reservations, _books, _loans, _policies, _logs, _uow, _clock);
+        new(_reservations, _books, _loans, _policies, _logs, _uow, _clock, _notifications);
 
     /// <summary>Thêm đầu sách với các bản sao theo trạng thái cho trước.</summary>
     private BookTitle AddBook(int id, params CopyStatus[] copies)

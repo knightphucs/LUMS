@@ -8,6 +8,32 @@ public sealed class FakeLoanRepository : ILoanRepository
 {
     public List<Loan> Items { get; } = new();
 
+    public Task<IReadOnlyList<Loan>> GetOpenDueByAsync(DateOnly dueOnOrBefore, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Loan>>(Items
+            .Where(l => l.ReturnedDate is null && l.Status != Core.Enums.LoanStatus.DaTra && l.DueDate <= dueOnOrBefore
+                        && l.Reader.Status == Core.Enums.AccountStatus.HoatDong)
+            .OrderBy(l => l.DueDate).ThenBy(l => l.Id).ToList());
+
+    public Task<IReadOnlyList<Loan>> GetOverdueOpenAsync(DateOnly today, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Loan>>(Items
+            .Where(l => l.ReturnedDate is null && l.Status != Core.Enums.LoanStatus.DaTra && l.DueDate < today)
+            .OrderBy(l => l.DueDate).ThenBy(l => l.Id).Take(take).ToList());
+
+    public Task<int> CountBorrowedBetweenAsync(DateTime from, DateTime toExclusive, CancellationToken ct = default) =>
+        Task.FromResult(Items.Count(l => l.BorrowedAt >= from && l.BorrowedAt < toExclusive));
+
+    public Task<int> CountReturnedBetweenAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        Task.FromResult(Items.Count(l => l.ReturnedDate is { } d && d >= from && d <= to));
+
+    public Task<IReadOnlyList<BookBorrowCount>> GetTopBorrowedAsync(
+        DateTime from, DateTime toExclusive, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BookBorrowCount>>(Items
+            .Where(l => l.BorrowedAt >= from && l.BorrowedAt < toExclusive)
+            .GroupBy(l => l.Copy.BookTitle)
+            .Select(g => new BookBorrowCount(g.Key.Id, g.Key.Title, g.Key.Author, g.Count()))
+            .OrderByDescending(b => b.Count).ThenBy(b => b.BookTitleId)
+            .Take(take).ToList());
+
     public Task<Loan?> GetByIdAsync(object id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(l => l.Id.Equals(id)));
 
