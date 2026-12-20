@@ -3,7 +3,7 @@
 Dự án mẫu để **demo mã nguồn** cho môn *Phát triển dự án phần mềm* — Nhóm 14.
 Công nghệ đã chốt: **ASP.NET Core MVC · SQL Server · kiến trúc MVC · 4 pattern: MVC, Repository, Dependency Injection, Dependency Inversion**.
 
-> **Trạng thái kiểm tra cục bộ (19/12/2026):** `dotnet test` đạt **334/334, 0 lỗi, 0 bỏ qua** trên nhánh tài liệu `chore/docs-final-hao`. Cần chạy lại `dotnet build` và `dotnet test` trên máy demo trước buổi trình bày; cấu hình SQL và dữ liệu demo phụ thuộc môi trường chạy.
+> **Trạng thái kiểm tra cục bộ (21/12/2026):** `dotnet test` đạt **427/427, 0 lỗi, 0 bỏ qua**; các chức năng Sprint 5 bên dưới đã chạy thử trên app thật với CSDL tạm. Cần chạy lại `dotnet build` và `dotnet test` trên máy demo trước buổi trình bày; cấu hình SQL và dữ liệu demo phụ thuộc môi trường chạy.
 
 ---
 
@@ -55,6 +55,27 @@ Mã lỗi: `409` vi phạm quy tắc nghiệp vụ (quá hạn / có người đ
 
 ---
 
+### Đã có sau Sprint 5
+
+**Quy tắc nghiệp vụ được siết lại**
+- **Gia hạn tối đa 2 lần** mỗi khoản mượn (`Loan.MaxRenewals`); quá số lần thì nút Gia hạn bị khóa kèm lý do.
+- **Mỗi Độc giả chỉ giữ 1 bản sao của mỗi đầu sách** khi mượn tại quầy (tính cả sách trong giỏ quét, trừ sách đang trả cùng giao dịch).
+- **Số lượt đặt trước tối đa** chỉ nhận giá trị 1–10 (cấu hình quy định).
+- **Hàng chờ đặt trước:** lượt của tài khoản bị khóa tự bị hủy khi đến lượt (có ghi nhật ký) và bản sao chuyển cho người kế tiếp; thêm bản sao mới cho đầu sách đang có hàng chờ thì bản sao đó được giữ cho người đứng đầu hàng.
+
+**Trung tâm thông báo và nhắc hạn** (`/Notifications`, chuông ở thanh trên cùng, mọi vai trò)
+- Độc giả nhận thông báo khi mượn sách, sắp đến hạn (trước 2 ngày), quá hạn (kèm phạt tạm tính), sách đặt trước sẵn sàng, hết hạn giữ chỗ, có phiếu phạt và khi đã thanh toán.
+- Thủ thư và Admin nhận: tổng hợp khoản quá hạn mỗi ngày; Admin nhận thêm tài khoản mới chờ duyệt và sách hỏng/mất được ghi nhận.
+- `LoanReminderWorker` (BackgroundService) quét mỗi 6 giờ; mỗi thông báo có khóa chống trùng nên không gửi lặp. Bảng mới `THONG_BAO` (migration `AddNotifications`, tự áp ở Development).
+- Đây là thông báo trong ứng dụng; chưa gửi email/push.
+
+**Báo cáo và xuất dữ liệu**
+- **Báo cáo hoạt động (Admin, `/Admin/Reports`):** lượt mượn/trả, phạt lập và đã thu, khoản đang quá hạn, top 10 sách mượn nhiều, Độc giả quá hạn, thống kê theo tháng; chọn khoảng ngày (mặc định 30 ngày, tối đa 366); xuất Excel 4 trang tính.
+- **Độc giả:** thêm hạn trả vào lịch (`.ics`, từng cuốn hoặc tất cả) tại *Sách đang mượn*; xuất lịch sử mượn ra Excel tại *Lịch sử mượn*.
+- **Thủ thư/Admin:** bảng **Việc hôm nay** (`/Staff/Tasks`) gom khoản quá hạn, giữ chỗ chờ nhận (đánh dấu quá hạn nhận), phiếu phạt chưa thu; xuất danh sách quá hạn ra Excel tại `/Staff/Loans`.
+- **Admin:** duyệt tài khoản hàng loạt tại `/Admin/PendingAccounts` (mỗi tài khoản ghi một dòng nhật ký; chưa có thao tác từ chối đăng ký); xuất nhật ký hệ thống ra Excel theo bộ lọc đang chọn.
+- Mọi file Excel xuất ra đều trung hòa nội dung có thể bị hiểu là công thức; mỗi file tối đa 5.000 dòng.
+
 ### Ảnh bìa sách và ảnh đại diện
 
 - **Ảnh bìa:** hộp thoại Thêm/Sửa sách (`/Staff/Books`) có ô chọn ảnh, xem trước và tùy chọn *Gỡ ảnh bìa*. Bìa hiện ở thẻ sách, trang chi tiết và trang *Sách đang mượn*.
@@ -99,7 +120,7 @@ Nếu dùng .NET SDK khác 8.0 (9, 10…): đổi `TargetFramework` trong `Direc
 4. Gõ thẳng `/swagger` trên thanh địa chỉ (chỉ có ở Development) → thử `GET /api/books` và `POST /api/loans/{id}/renew` (Swagger tự gắn token CSRF).
 5. Đăng nhập Admin → Dashboard; đổi *Số ngày mượn tối đa* → *Lưu cấu hình* → dòng mới xuất hiện ở *Nhật ký hệ thống*.
 6. Đăng nhập Thủ thư → `/Staff/Circulation`, nhập mã độc giả để xem các lượt đặt trước của người đó; thử các luồng mượn/trả bằng dữ liệu demo.
-7. Đăng nhập Admin → `/Admin/Accounts` để duyệt/khóa/mở khóa tài khoản; xem `/Admin/SystemLog`. Vào `/Admin/Dashboard` bằng tài khoản Độc giả hoặc Thủ thư → trang **403**.
+7. Đăng nhập Admin → `/Admin/Accounts` để duyệt/khóa/mở khóa tài khoản (hoặc *Duyệt hàng loạt* ở `/Admin/PendingAccounts`); xem `/Admin/SystemLog`. Vào `/Admin/Dashboard` bằng tài khoản Độc giả hoặc Thủ thư → trang **403**.
 
 ---
 
@@ -390,7 +411,7 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 
 **Khác biệt so với tài liệu SRS / quyết định triển khai**
 - **FR-02-04 — lệch có chủ đích:** hệ thống luôn có mức phí mặc định cho trường hợp mất/hỏng; Thủ thư có thể điều chỉnh số tiền trong giới hạn nghiệp vụ. Không có bước Admin xác nhận riêng như mô tả SRS. Đây là khác biệt đã ghi nhận, không phải chức năng còn chờ merge.
-- **FR-01-05 — thông báo đặt trước:** trạng thái “Sẵn sàng nhận sách” được hiển thị trên trang Đặt trước và màn hình Mượn/Trả của Thủ thư; chưa gửi email/push vì chưa tích hợp dịch vụ thông báo.
+- **FR-01-05 — thông báo đặt trước:** trạng thái “Sẵn sàng nhận sách” hiển thị trên trang Đặt trước, màn hình Mượn/Trả và gửi thông báo trong ứng dụng (chuông); chưa gửi email/push vì chưa tích hợp dịch vụ thư/đẩy.
 - **Công nghệ giao diện:** SRS/wireframe định hướng React/Tailwind; nhóm triển khai ASP.NET Core MVC + Razor và CSS theo Figma.
 - **Xác thực:** dùng cookie authentication phù hợp ứng dụng MVC render phía server, chưa dùng JWT.
 - **CSDL:** dùng `NVARCHAR` cho dữ liệu tiếng Việt có dấu dù ERD ban đầu ghi `VARCHAR`; cần phản ánh nhất quán trong tài liệu thiết kế CSDL.
@@ -404,8 +425,10 @@ Bố cục theo từng frame wireframe; màu `#1E40AF`, huy hiệu xanh/cam/đ�
 - Camera barcode scanner đang ở nhánh riêng `feature/camera-scan-hao`; chỉ xem là một phần của `main` sau khi PR camera được merge.
 
 **Kết quả kiểm thử ghi nhận trên nhánh tài liệu (19/12/2026)**
-- `dotnet test`: **334 đạt / 0 lỗi / 0 bỏ qua**.
+- `dotnet test` (21/12/2026): **427 đạt / 0 lỗi / 0 bỏ qua** (số liệu 19/12/2026 trước Sprint 5: 334).
 - NFR-01: DB demo `LumsDb` có 513 đầu sách; 5 từ khóa, mỗi từ khóa đo 5 lần. Các giá trị trung bình lần lượt 48 ms, 36 ms, 50 ms, 51 ms và 55 ms; đều dưới ngưỡng 2.000 ms trên môi trường local.
 - Trước buổi demo, chạy lại `dotnet build` và `dotnet test` trên máy demo với cấu hình SQL Server thực tế.
+
+**Bổ sung Sprint 5:** thử thêm (a) Độc giả `22300123` → chuông thông báo, *Thêm vào lịch*, *Xuất Excel* ở Lịch sử mượn; (b) Thủ thư `NV001` → *Việc hôm nay*; (c) Admin → *Báo cáo*, *Duyệt hàng loạt* sau khi đăng ký vài tài khoản mới, *Xuất Excel* ở Nhật ký.
 
 **Bước tiếp theo:** hoàn thiện PR tài liệu; sau khi các PR liên quan được merge vào `main`, chạy kịch bản demo toàn tuyến với ba vai trò, kiểm tra giao diện ở 375 px và ghi các lỗi còn lại vào cột Bug & Conflict.
