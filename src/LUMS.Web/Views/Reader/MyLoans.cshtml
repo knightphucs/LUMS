@@ -89,6 +89,13 @@
                                     <div class="muted small">
                                         @loan.RenewBlockedReason
                                     </div>
+
+                                    @if (loan.IsOverdue)
+                                    {
+                                        <div class="small text-danger" data-overdue-hint>
+                                            Vui lòng mang sách đến quầy thủ thư để trả. Tiền phạt tạm tính hiện tại là <strong>@DisplayText.Money(loan.OverdueFine)</strong> và vẫn tăng mỗi ngày cho đến khi bạn trả sách.
+                                        </div>
+                                    }
                                 }
 
                                 @if (loan.RenewalCount > 0)
