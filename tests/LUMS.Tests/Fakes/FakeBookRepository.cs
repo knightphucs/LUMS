@@ -57,6 +57,23 @@ public sealed class FakeBookRepository : IBookRepository
     public Task<BookTitle?> GetByIsbnAsync(string isbn, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(b => b.Isbn.Replace("-", "").Replace(" ", "") == isbn));
 
+    public Task<IReadOnlyList<BookTitle>> GetRecommendationCandidatesAsync(
+        IReadOnlyCollection<string> categories, IReadOnlyCollection<string> authors,
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BookTitle>>(Items
+            .Where(b => !excludeIds.Contains(b.Id) && (categories.Contains(b.Category) || authors.Contains(b.Author)))
+            .OrderByDescending(BorrowCount).ThenBy(b => b.Id)
+            .Take(take).ToList());
+
+    public Task<IReadOnlyList<BookTitle>> GetMostBorrowedAsync(
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BookTitle>>(Items
+            .Where(b => !excludeIds.Contains(b.Id))
+            .OrderByDescending(BorrowCount).ThenBy(b => b.Id)
+            .Take(take).ToList());
+
+    private static int BorrowCount(BookTitle b) => b.Copies.Sum(c => c.Loans.Count);
+
     public Task AddAsync(BookTitle entity, CancellationToken ct = default)
     {
         if (entity.Id == 0)

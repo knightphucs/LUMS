@@ -1,0 +1,11 @@
+@model IReadOnlyList<BookSummaryDto>
+
+<section class="recommendations" aria-labelledby="recommendations-title">
+    <h2 class="section-title" id="recommendations-title">Gợi ý cho bạn</h2>
+    <div class="book-grid">
+        @foreach (var book in Model)
+        {
+            <partial name="_BookCard" model="book" view-data='new ViewDataDictionary(ViewData) { { "Compact", true } }' />
+        }
+    </div>
+</section>

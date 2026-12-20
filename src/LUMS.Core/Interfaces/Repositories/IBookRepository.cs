@@ -26,4 +26,16 @@ public interface IBookRepository : IRepository<BookTitle>
 
     /// <summary>Lấy bản sao theo mã (Copy ID / mã vạch) kèm đầu sách, CÓ tracking — dùng ở quầy Mượn/Trả (FR-02-01/02).</summary>
     Task<Copy?> GetCopyForUpdateAsync(string copyId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ứng viên gợi ý (kèm bản sao): đầu sách cùng thể loại HOẶC cùng tác giả với sách Độc giả quan tâm,
+    /// bỏ các Id trong <paramref name="excludeIds"/>; sắp theo số lượt mượn giảm dần.
+    /// </summary>
+    Task<IReadOnlyList<BookTitle>> GetRecommendationCandidatesAsync(
+        IReadOnlyCollection<string> categories, IReadOnlyCollection<string> authors,
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default);
+
+    /// <summary>Các đầu sách được mượn nhiều nhất (kèm bản sao), bỏ các Id trong <paramref name="excludeIds"/>.</summary>
+    Task<IReadOnlyList<BookTitle>> GetMostBorrowedAsync(
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default);
 }

@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<ILoanService, LoanService>();
         services.AddScoped<IReservationService, ReservationService>();
         services.AddScoped<IFavoriteService, FavoriteService>();
+        services.AddScoped<IRecommendationService, RecommendationService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IPolicyService, PolicyService>();
         services.AddScoped<IAuthService, AuthService>();
