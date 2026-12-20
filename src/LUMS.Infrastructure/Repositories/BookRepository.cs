@@ -88,4 +88,23 @@ public class BookRepository : EfRepository<BookTitle>, IBookRepository
         Db.Copies
             .Include(c => c.BookTitle)
             .FirstOrDefaultAsync(c => c.Id == copyId, ct);
+
+    public async Task<IReadOnlyList<BookTitle>> GetRecommendationCandidatesAsync(
+        IReadOnlyCollection<string> categories, IReadOnlyCollection<string> authors,
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default) =>
+        await Db.BookTitles.AsNoTracking()
+            .Include(b => b.Copies)
+            .Where(b => !excludeIds.Contains(b.Id) && (categories.Contains(b.Category) || authors.Contains(b.Author)))
+            .OrderByDescending(b => b.Copies.SelectMany(c => c.Loans).Count()).ThenBy(b => b.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<BookTitle>> GetMostBorrowedAsync(
+        IReadOnlyCollection<int> excludeIds, int take, CancellationToken ct = default) =>
+        await Db.BookTitles.AsNoTracking()
+            .Include(b => b.Copies)
+            .Where(b => !excludeIds.Contains(b.Id))
+            .OrderByDescending(b => b.Copies.SelectMany(c => c.Loans).Count()).ThenBy(b => b.Id)
+            .Take(take)
+            .ToListAsync(ct);
 }
