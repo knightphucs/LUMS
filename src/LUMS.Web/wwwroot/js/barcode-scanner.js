@@ -146,6 +146,23 @@ function applyScannedValue(targetInput, value) {
     return true;
 }
 
+    // Tự bấm đúng nút của ô vừa quét (cùng cách với phím Enter trong site.js: data-enter-submit).
+    // Chỉ áp dụng cho bước xem trước/thêm vào danh sách (quét thẻ, thêm bản sao). Ô "Trả sách" không có
+    // data-enter-submit nên vẫn phải bấm "Xác nhận trả sách", vì đó là thao tác ghi dữ liệu ngay.
+    function submitAfterScan(input) {
+        const button = document.getElementById(input.dataset.enterSubmit || "");
+
+        if (!button || !input.form) {
+            return;
+        }
+
+        if (typeof input.form.requestSubmit === "function") {
+            input.form.requestSubmit(button);
+        } else {
+            button.click();
+        }
+    }
+
     function showCameraError(error) {
         console.error("Barcode scanner error:", error);
 
@@ -184,15 +201,39 @@ function applyScannedValue(targetInput, value) {
         setStatus("Đang khởi động camera...");
 
         try {
+            /*
+             * Gợi ý cho ZXing (khóa số theo DecodeHintType của thư viện, bản UMD không xuất enum này):
+             * 2 = POSSIBLE_FORMATS: chỉ tìm loại mã hệ thống dùng (Code 128, QR, Code 39) nên nhận nhanh hơn;
+             * 3 = TRY_HARDER: thử cả mã xoay dọc, nên không bắt buộc phải xoay ngang điện thoại.
+             */
+            const formats = window.ZXingBrowser.BarcodeFormat;
+            const hints = new Map([
+                [2, [formats.CODE_128, formats.QR_CODE, formats.CODE_39]],
+                [3, true]
+            ]);
+
             const reader =
-                new window.ZXingBrowser.BrowserMultiFormatReader();
+                new window.ZXingBrowser.BrowserMultiFormatReader(hints, {
+                    delayBetweenScanAttempts: 80
+                });
 
             /*
-             * undefined: để ZXing tự chọn camera mặc định,
-             * ưu tiên camera sau nếu thiết bị có hỗ trợ.
+             * Mặc định ZXing chỉ xin camera ~640x480 nên mã vạch mảnh bị nhòe.
+             * Xin độ phân giải cao, ưu tiên camera sau, tự lấy nét liên tục (trình duyệt nào không
+             * hỗ trợ thì bỏ qua ràng buộc đó, không báo lỗi).
              */
-            const controls = await reader.decodeFromVideoDevice(
-                undefined,
+            const constraints = {
+                audio: false,
+                video: {
+                    facingMode: { ideal: "environment" },
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 },
+                    advanced: [{ focusMode: "continuous" }]
+                }
+            };
+
+            const controls = await reader.decodeFromConstraints(
+                constraints,
                 video,
                 (result, error, callbackControls) => {
 
@@ -246,6 +287,9 @@ function applyScannedValue(targetInput, value) {
                             // Đưa con trỏ về ô nhập.
                             targetInput.focus();
 
+                            // Quét xong thì gửi luôn như khi máy quét USB gửi Enter (bấm "Kiểm tra" / "Thêm").
+                            submitAfterScan(targetInput);
+
                             return;
                         }
                     }
@@ -268,7 +312,7 @@ function applyScannedValue(targetInput, value) {
             scannerControls = controls;
 
             setStatus(
-                "Đưa mã vạch vào trước camera để quét."
+                "Đưa mã trước camera và giữ yên 1–2 giây. Camera laptop lấy nét xa (khoảng 30–40 cm), hình mờ thì lùi ra. Mã QR dễ quét hơn mã vạch."
             );
 
         } catch (error) {

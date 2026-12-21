@@ -520,4 +520,12 @@
     document.querySelectorAll('dialog[data-open-on-load="true"]').forEach(function (dialog) {
         if (typeof dialog.showModal === 'function') { dialog.showModal(); }
     });
+
+    // Đóng popup xong thì đưa con trỏ về ô chỉ định (vd ô quét) và bôi đen sẵn để quét lại ghi đè mã sai.
+    document.querySelectorAll('dialog[data-return-focus]').forEach(function (dialog) {
+        dialog.addEventListener('close', function () {
+            var target = document.getElementById(dialog.getAttribute('data-return-focus'));
+            if (target) { target.focus(); if (typeof target.select === 'function') { target.select(); } }
+        });
+    });
 })();
