@@ -1,29 +1,28 @@
+@{
+    // Mục menu đứng yên khi đang xem trang chi tiết của nó (tài khoản, khoản mượn).
+    string Active(string controller, params string[] actions) =>
+        actions.Any(a => ViewContext.ActiveClass(controller, a).Length > 0) ? "is-active" : string.Empty;
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <partial name="_Head" />
 </head>
 <body class="body--staff">
+    <script>
+        // Áp trạng thái thu gọn sidebar trước khi vẽ trang để không bị nháy.
+        try { if (localStorage.getItem('lums.staffSide') === 'collapsed') document.body.classList.add('side-collapsed'); } catch (e) { }
+    </script>
     <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
 
     <header class="topbar">
-        <div class="topbar__inner">
+        <div class="topbar__inner topbar__inner--staff">
+            <button type="button" class="icon-btn staff-toggle" data-staff-side-toggle aria-controls="staff-side" aria-expanded="true"
+                    aria-label="Thu gọn menu" title="Thu gọn / mở rộng menu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <a class="brand" asp-controller="Home" asp-action="Index"><img src="~/images/hoa-sen-logo.png" alt="LUMS - Đại học Hoa Sen" class="brand__img" /></a>
             <h1 class="topbar__title">@(ViewData["Title"] ?? "Khu vực nhân viên")</h1>
-            <nav class="topnav" aria-label="Điều hướng nhân viên">
-                @if (User.IsInRole(AppRoles.Admin))
-                {
-                    <a class="@ViewContext.ActiveClass("Admin", "Dashboard")" asp-controller="Admin" asp-action="Dashboard">Bảng điều khiển</a>
-                    <a class="@ViewContext.ActiveClass("Admin", "Accounts")" asp-controller="Admin" asp-action="Accounts">Tài khoản</a>
-                    <a class="@ViewContext.ActiveClass("Admin", "Reports")" asp-controller="Admin" asp-action="Reports">Báo cáo</a>
-                    <a class="@ViewContext.ActiveClass("Admin", "SystemLog")" asp-controller="Admin" asp-action="SystemLog">Nhật ký</a>
-                }
-                <a class="@ViewContext.ActiveClass("Staff", "Tasks")" asp-controller="Staff" asp-action="Tasks">Việc hôm nay</a>
-                <a class="@ViewContext.ActiveClass("Staff", "Books")" asp-controller="Staff" asp-action="Books">Kho sách</a>
-                <a class="@(ViewContext.ActiveClass("Staff", "Circulation") + ViewContext.ActiveClass("Staff", "CheckOut"))" asp-controller="Staff" asp-action="Circulation">Mượn/Trả</a>
-                <a class="@ViewContext.ActiveClass("Staff", "Loans")" asp-controller="Staff" asp-action="Loans">Khoản mượn</a>
-                <a class="@ViewContext.ActiveClass("Staff", "Fines")" asp-controller="Staff" asp-action="Fines">Phạt &amp; Hỏng/Mất</a>
-                <a asp-controller="Books" asp-action="Index">Tra cứu OPAC</a>
-            </nav>
             <div class="topbar__actions">
                 <vc:notification-bell />
                 <partial name="_UserMenu" />
@@ -31,10 +30,50 @@
         </div>
     </header>
 
-    <main id="main" class="page page--wide">
-        @RenderBody()
-    </main>
+    <div class="staff-shell">
+        <aside id="staff-side" class="staff-side" aria-label="Điều hướng nhân viên">
+            <nav class="staff-side__nav">
+                @if (User.IsInRole(AppRoles.Admin))
+                {
+                    <div class="staff-side__group">Quản trị</div>
+                    <a class="@Active("Admin", "Dashboard")" asp-controller="Admin" asp-action="Dashboard">Bảng điều khiển</a>
+                    <a class="@Active("Admin", "Accounts", "AccountDetails", "PendingAccounts")" asp-controller="Admin" asp-action="Accounts">Tài khoản</a>
+                    <a class="@Active("Admin", "Reports")" asp-controller="Admin" asp-action="Reports">Báo cáo</a>
+                    <a class="@Active("Admin", "SystemLog")" asp-controller="Admin" asp-action="SystemLog">Nhật ký</a>
+                }
+                <div class="staff-side__group">Nghiệp vụ thư viện</div>
+                <a class="@Active("Staff", "Tasks")" asp-controller="Staff" asp-action="Tasks">Việc hôm nay</a>
+                <a class="@Active("Staff", "Books")" asp-controller="Staff" asp-action="Books">Kho sách</a>
+                <a class="@Active("Staff", "Circulation", "CheckOut")" asp-controller="Staff" asp-action="Circulation">Mượn/Trả</a>
+                <a class="@Active("Staff", "Loans", "LoanDetails")" asp-controller="Staff" asp-action="Loans">Khoản mượn</a>
+                <a class="@Active("Staff", "Fines")" asp-controller="Staff" asp-action="Fines">Phạt &amp; Hỏng/Mất</a>
+                <div class="staff-side__group">Tra cứu</div>
+                <a asp-controller="Books" asp-action="Index">Tra cứu OPAC</a>
+            </nav>
+        </aside>
 
+        <main id="main" class="page page--wide staff-main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            var btn = document.querySelector('[data-staff-side-toggle]');
+            if (!btn) { return; }
+            function sync() {
+                var collapsed = document.body.classList.contains('side-collapsed');
+                btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                btn.setAttribute('aria-label', collapsed ? 'Mở rộng menu' : 'Thu gọn menu');
+            }
+            btn.addEventListener('click', function () {
+                var collapsed = document.body.classList.toggle('side-collapsed');
+                try { localStorage.setItem('lums.staffSide', collapsed ? 'collapsed' : 'open'); } catch (e) { }
+                sync();
+            });
+            sync();
+        })();
+    </script>
     <partial name="_Scripts" />
 </body>
 </html>

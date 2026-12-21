@@ -131,6 +131,35 @@ public class AdminController : Controller
         return await AccountsViewAsync(role, status, pageNumber, form, editId, editStatus, ct);
     }
 
+    // GET /Admin/AccountDetails/5?pageNumber= — thông tin và nhật ký hoạt động của một tài khoản
+    [HttpGet("/Admin/AccountDetails/{id:int}")]
+    public async Task<IActionResult> AccountDetails(int id, int pageNumber = 1, CancellationToken ct = default)
+    {
+        try
+        {
+            var account = await _accounts.GetAsync(id, ct);
+            var logs = await _systemLog.SearchAsync(new SystemLogCriteria
+            {
+                AccountId = id,
+                Page = pageNumber,
+                PageSize = SystemLogPageSize
+            }, ct);
+
+            return View(new AccountDetailsViewModel
+            {
+                Account = account,
+                Logs = logs,
+                Pager = new PagerViewModel(
+                    logs.Page, logs.TotalPages, $"/Admin/AccountDetails/{id}", new Dictionary<string, object?>())
+            });
+        }
+        catch (NotFoundException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Accounts));
+        }
+    }
+
     // POST /Admin/CreateAccount
     [HttpPost]
     public async Task<IActionResult> CreateAccount(

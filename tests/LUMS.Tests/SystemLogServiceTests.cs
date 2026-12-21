@@ -63,6 +63,20 @@ public class SystemLogServiceTests
     }
 
     [Fact]
+    public async Task Search_ByAccountId_ReturnsOnlyThatAccountsLogs()
+    {
+        var a = new Account { Id = 7, FullName = "Nguyễn Văn A", Role = Role.DocGia };
+        var b = new Account { Id = 8, FullName = "Trần Thị B", Role = Role.ThuThu };
+        _logs.Items.Add(new SystemLog { Id = 1, Timestamp = new DateTime(2026, 12, 10), Action = "A1", AccountId = 7, Account = a });
+        _logs.Items.Add(new SystemLog { Id = 2, Timestamp = new DateTime(2026, 12, 11), Action = "B1", AccountId = 8, Account = b });
+        _logs.Items.Add(new SystemLog { Id = 3, Timestamp = new DateTime(2026, 12, 12), Action = "A2", AccountId = 7, Account = a });
+
+        var page = await CreateSut().SearchAsync(new SystemLogCriteria { AccountId = 7 });
+
+        Assert.Equal(new[] { "A2", "A1" }, page.Items.Select(l => l.Action));
+    }
+
+    [Fact]
     public async Task Search_FromAfterTo_ThrowsDomainException() =>
         await Assert.ThrowsAsync<DomainException>(() => CreateSut().SearchAsync(new SystemLogCriteria
         {

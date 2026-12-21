@@ -45,6 +45,33 @@ public record LoanListItemDto(
     int OverdueDays,
     LoanStatus Status);
 
+/// <summary>Thông tin đầy đủ của một khoản mượn (trang chi tiết cho Thủ thư / Admin).</summary>
+public record LoanDetailDto(
+    int Id,
+    string CopyId,
+    int BookTitleId,
+    string BookTitle,
+    string Author,
+    string Isbn,
+    string? CoverImage,
+    int ReaderId,
+    string ReaderName,
+    string ReaderCode,
+    string ReaderEmail,
+    string? LibrarianName,
+    DateTime BorrowedAt,
+    DateOnly DueDate,
+    DateOnly? ReturnedDate,
+    int RenewalCount,
+    int OverdueDays,
+    decimal EstimatedFine,
+    LoanStatus Status,
+    IReadOnlyList<LoanFineDto> Fines);
+
+/// <summary>Phiếu phạt đã lập cho một khoản mượn, hiện ở trang chi tiết khoản mượn.</summary>
+public record LoanFineDto(
+    int Id, FineType Type, decimal Amount, PaymentStatus PaymentStatus, DateTime HandledAt, DateTime? PaidAt, string? Note);
+
 /// <summary>Một dòng trong lịch sử mượn của Độc giả (cả sách đã trả).</summary>
 public record LoanHistoryItemDto(
     int Id,

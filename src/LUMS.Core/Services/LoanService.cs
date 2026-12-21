@@ -131,6 +131,27 @@ public class LoanService : ILoanService
             .ToList();
         return new PagedResult<LoanListItemDto>(items, result.TotalCount, result.Page, result.PageSize);
     }
+
+    public async Task<LoanDetailDto> GetLoanDetailAsync(int loanId, CancellationToken ct = default)
+    {
+        var loan = await _loans.GetDetailAsync(loanId, ct)
+                   ?? throw new NotFoundException("Không tìm thấy khoản mượn.");
+
+        var overdueDays = loan.GetOverdueDays(_clock.Today);
+        var policy = await _policies.GetCurrentAsync(ct) ?? PolicyConfiguration.Default;
+        var book = loan.Copy.BookTitle;
+        var fines = (await _fines.GetByLoanAsync(loanId, ct))
+            .Select(f => new LoanFineDto(f.Id, f.Type, f.Amount, f.PaymentStatus, f.HandledAt, f.PaidAt, f.Note))
+            .ToList();
+
+        return new LoanDetailDto(
+            loan.Id, loan.CopyId, loan.Copy.BookTitleId, book.Title, book.Author, book.Isbn, book.CoverImage,
+            loan.ReaderId, loan.Reader.FullName, loan.Reader.Code, loan.Reader.Email,
+            loan.Librarian?.FullName,
+            loan.BorrowedAt, loan.DueDate, loan.ReturnedDate, loan.RenewalCount,
+            overdueDays, overdueDays * policy.FinePerDay, loan.Status, fines);
+    }
+
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)

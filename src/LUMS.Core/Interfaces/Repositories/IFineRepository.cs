@@ -22,6 +22,9 @@ public interface IFineRepository : IRepository<Fine>
     /// </summary>
     Task<IReadOnlyList<Fine>> SearchAsync(string? readerCode, bool unpaidOnly, int take, CancellationToken ct = default);
 
+    /// <summary>Các phiếu phạt lập cho một khoản mượn, mới nhất trước; không tracking.</summary>
+    Task<IReadOnlyList<Fine>> GetByLoanAsync(int loanId, CancellationToken ct = default);
+
     Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default);
 
     /// <summary>Phiếu phạt theo Id kèm Độc giả, CÓ tracking (để đánh dấu đã thu tiền — FR-02-04).</summary>

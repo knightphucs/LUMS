@@ -370,6 +370,8 @@
             }
             visible.forEach(function (item) {
                 var tr = document.createElement('tr');
+                // Bấm vào dòng (ngoài các nút) → trang thông tin + nhật ký của tài khoản (xử lý chung ở tr[data-href]).
+                tr.setAttribute('data-href', '/Admin/AccountDetails/' + encodeURIComponent(item.id));
                 makeCell(tr, item.code, 'nowrap');
                 makeCell(tr, item.fullName);
                 makeCell(tr, item.email);

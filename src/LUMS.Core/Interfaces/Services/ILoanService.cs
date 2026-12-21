@@ -19,6 +19,9 @@ public interface ILoanService
     /// </summary>
     Task<PagedResult<LoanListItemDto>> SearchLoansAsync(LoanListCriteria criteria, CancellationToken ct = default);
 
+    /// <summary>Chi tiết một khoản mượn cho Thủ thư/Admin. Không tìm thấy → <c>NotFoundException</c>.</summary>
+    Task<LoanDetailDto> GetLoanDetailAsync(int loanId, CancellationToken ct = default);
+
     Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default);
 
     /// <summary>

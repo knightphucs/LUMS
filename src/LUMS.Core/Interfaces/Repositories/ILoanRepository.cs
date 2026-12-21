@@ -7,6 +7,9 @@ public interface ILoanRepository : IRepository<Loan>
 {
     Task<Loan?> GetByIdWithCopyAsync(int id, CancellationToken ct = default);
 
+    /// <summary>Khoản mượn kèm Copy → BookTitle, Reader và Librarian; không tracking. Null nếu không có.</summary>
+    Task<Loan?> GetDetailAsync(int id, CancellationToken ct = default);
+
     Task<IReadOnlyList<Loan>> GetActiveByReaderAsync(int readerId, CancellationToken ct = default);
 
     Task<int> CountActiveAsync(CancellationToken ct = default);

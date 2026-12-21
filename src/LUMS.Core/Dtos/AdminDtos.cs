@@ -17,6 +17,9 @@ public class SystemLogCriteria
     /// <summary>Khớp nội dung hành động hoặc họ tên tài khoản thực hiện.</summary>
     public string? Keyword { get; set; }
 
+    /// <summary>Chỉ lấy nhật ký do tài khoản này thực hiện (trang chi tiết tài khoản); null = mọi tài khoản.</summary>
+    public int? AccountId { get; set; }
+
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
 }
