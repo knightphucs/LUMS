@@ -320,6 +320,25 @@
     </section>
 }
 
+@* Mã quét sai / không tồn tại → hiện popup ngay (ngoài <form> chính). Đóng popup thì con trỏ về ô quét để quét lại. *@
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    var notFound = Model.Error.StartsWith("Không tìm thấy", StringComparison.Ordinal);
+    var returnFocus = Model.Error.Contains("Độc giả", StringComparison.Ordinal) ? "readerCode" : "scan";
+    <dialog id="scan-error-dialog" class="dialog" aria-labelledby="scan-error-title"
+            data-open-on-load="true" data-return-focus="@returnFocus">
+        <h2 id="scan-error-title">@(notFound ? "Mã không tồn tại" : "Không thể xử lý")</h2>
+        <div class="alert alert--danger" role="alert">@Model.Error</div>
+        @if (notFound)
+        {
+            <p class="muted">Kiểm tra lại mã vạch rồi quét lại.</p>
+        }
+        <div class="dialog__actions">
+            <button type="button" class="btn btn--primary" data-close-dialog autofocus>Đã hiểu</button>
+        </div>
+    </dialog>
+}
+
 <footer class="circ__stats" aria-label="Thống kê hôm nay">
     <span>Giao dịch hôm nay: @Model.Stats.TransactionsToday</span>
     <span>Sách quá hạn hôm nay: @Model.Stats.OverdueCount</span>

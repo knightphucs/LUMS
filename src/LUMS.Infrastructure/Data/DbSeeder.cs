@@ -10,8 +10,11 @@ public static class DbSeeder
 {
     public const string DemoPassword = "Lums@12345";
 
-    /// <summary>Số đầu sách sinh thêm để kiểm thử tìm kiếm/phân trang với dữ liệu lớn (TECH-01).</summary>
-    public const int GeneratedBookCount = 500;
+    /// <summary>
+    /// Số đầu sách sinh thêm để kiểm thử tìm kiếm/phân trang với dữ liệu lớn (TECH-01).
+    /// Đặt 0 khi thuyết trình: chỉ giữ 12 đầu sách mẫu có ảnh bìa.
+    /// </summary>
+    public const int GeneratedBookCount = 0;
 
     public static async Task SeedAsync(LumsDbContext db, IPasswordHasher hasher, IClock clock, CancellationToken ct = default)
     {
