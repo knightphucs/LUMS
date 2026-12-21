@@ -14,6 +14,9 @@ public class BookDetailsViewModel
     /// <summary>Lý do Độc giả đang đăng nhập chưa đặt trước được (đang mượn sách này, đạt tối đa…); null = được.</summary>
     public string? ReserveBlockedReason { get; init; }
 
+    /// <summary>Người đang giữ từng bản sao, theo mã bản sao; chỉ Thủ thư/Admin được nạp, Độc giả luôn rỗng.</summary>
+    public IReadOnlyDictionary<string, CopyBorrowerDto> Borrowers { get; init; } = new Dictionary<string, CopyBorrowerDto>();
+
     /// <summary>Độc giả đang đăng nhập đã thêm đầu sách này vào yêu thích.</summary>
     public bool IsFavorite { get; init; }
 

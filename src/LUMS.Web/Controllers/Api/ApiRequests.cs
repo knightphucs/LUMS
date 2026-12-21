@@ -29,6 +29,8 @@ public record CreatedBookResult(int Id);
 /// <summary>Mã các bản sao vừa tạo.</summary>
 public record AddCopiesResult(IReadOnlyList<string> CopyIds);
 
+public record RestoreCopyResult(string Message);
+
 /// <summary>URL ảnh đại diện mới.</summary>
 public record AvatarResult(string AvatarImage);
 

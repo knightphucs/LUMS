@@ -12,12 +12,14 @@ public class BooksController : Controller
     private const int PageSize = 8;
 
     private readonly IBookService _books;
+    private readonly ILoanService _loans;
     private readonly IReservationService _reservations;
     private readonly IFavoriteService _favorites;
 
-    public BooksController(IBookService books, IReservationService reservations, IFavoriteService favorites)
+    public BooksController(IBookService books, IReservationService reservations, IFavoriteService favorites, ILoanService loans)
     {
         _books = books;
+        _loans = loans;
         _reservations = reservations;
         _favorites = favorites;
     }
@@ -81,7 +83,20 @@ public class BooksController : Controller
                 }
             }
 
-            return View(new BookDetailsViewModel { Book = book, MyReservation = mine, ReserveBlockedReason = blocked, IsFavorite = isFavorite });
+            // Chỉ Thủ thư/Admin được thấy ai đang giữ bản sao (thông tin Độc giả không lộ ra OPAC).
+            var borrowers = new Dictionary<string, CopyBorrowerDto>();
+            if (User.IsInRole(AppRoles.Librarian) || User.IsInRole(AppRoles.Admin))
+            {
+                foreach (var b in await _loans.GetBorrowersByBookAsync(id, ct))
+                {
+                    borrowers[b.CopyId] = b;
+                }
+            }
+
+            return View(new BookDetailsViewModel
+            {
+                Book = book, MyReservation = mine, ReserveBlockedReason = blocked, IsFavorite = isFavorite, Borrowers = borrowers
+            });
         }
         catch (NotFoundException ex)
         {

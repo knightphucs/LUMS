@@ -156,6 +156,54 @@ public class BookServiceTests
         Assert.Equal("LUMS-030640615X-001", _books.Items.Single().Copies.Single().Id);
     }
 
+    // ---------- RestoreCopyAsync ----------
+
+    private BookTitle AddLostCopyBook()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-CS101-001");
+        var copy = book.Copies.Single();
+        copy.Status = CopyStatus.Mat;
+        copy.BookTitle = book;
+        return book;
+    }
+
+    [Fact]
+    public async Task RestoreCopy_LostCopy_BecomesAvailableAndLogged()
+    {
+        var book = AddLostCopyBook();
+
+        await CreateSut().RestoreCopyAsync("LUMS-CS101-001", 5);
+
+        Assert.Equal(CopyStatus.SanSang, book.Copies.Single().Status);
+        Assert.Contains(_logs.Items, l => l.AccountId == 5 && l.RelatedObject == "Copy:LUMS-CS101-001");
+        Assert.Equal(1, _uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task RestoreCopy_WhenReaderWaiting_HoldsCopy()
+    {
+        var book = AddLostCopyBook();
+        var reader = new Account { Id = 8, Code = "A1", Status = AccountStatus.HoatDong };
+        _reservations.Items.Add(new Reservation { Id = 1, BookTitleId = 1, ReaderId = 8, Reader = reader, Status = ReservationStatus.DangCho, QueuePosition = 1, ReservedAt = _clock.Now });
+
+        await CreateSut().RestoreCopyAsync("LUMS-CS101-001", 5);
+
+        Assert.Equal(CopyStatus.DangGiuCho, book.Copies.Single().Status);
+    }
+
+    [Fact]
+    public async Task RestoreCopy_NotLost_ThrowsDomainException()
+    {
+        var book = AddExistingBook(1, "978-604-01-2345", "LUMS-CS101-001");
+        book.Copies.Single().BookTitle = book;
+
+        await Assert.ThrowsAsync<DomainException>(() => CreateSut().RestoreCopyAsync("LUMS-CS101-001", 5));
+    }
+
+    [Fact]
+    public async Task RestoreCopy_Unknown_ThrowsNotFound() =>
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateSut().RestoreCopyAsync("NOPE", 5));
+
     // ---------- AddCopiesAsync ----------
 
     [Fact]

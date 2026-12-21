@@ -24,6 +24,14 @@ public interface IBookService
     Task<IReadOnlyList<string>> AddCopiesAsync(int bookId, int count, CancellationToken ct = default);
 
     /// <summary>
+    /// Khôi phục bản sao đã ghi nhận "Mất" khi tìm lại được: chuyển về SanSang (hoặc DangGiuCho nếu có người
+    /// đang chờ sách). Phiếu phạt đã lập giữ nguyên. Không tìm thấy → NotFoundException;
+    /// bản sao không ở trạng thái Mất → DomainException.
+    /// </summary>
+    /// <returns>Thông báo kết quả để hiển thị.</returns>
+    Task<string> RestoreCopyAsync(string copyId, int librarianId, CancellationToken ct = default);
+
+    /// <summary>
     /// Sửa Tên sách, Tác giả, Thể loại, ISBN, Vị trí kệ của đầu sách (FR-02-03).
     /// Không tìm thấy → NotFoundException; sai đầu vào → DomainException;
     /// ISBN mới trùng ISBN của đầu sách khác → DuplicateIsbnException.

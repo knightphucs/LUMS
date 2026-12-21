@@ -351,6 +351,41 @@ public class StaffController : Controller
         return RedirectToAction(nameof(Books));
     }
 
+    // POST /Staff/AddCopies — nút "Thêm bản sao" ở trang chi tiết sách (mua thêm / mua bù sách đã mất).
+    [HttpPost]
+    public async Task<IActionResult> AddCopies(int bookId, int copyCount, CancellationToken ct)
+    {
+        try
+        {
+            var created = await _books.AddCopiesAsync(bookId, copyCount, ct);
+            TempData["Flash"] = created.Count == 1
+                ? $"Đã thêm bản sao {created[0]}."
+                : $"Đã thêm {created.Count} bản sao ({created[0]} … {created[^1]}).";
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction("Details", "Books", new { id = bookId });
+    }
+
+    // POST /Staff/RestoreCopy — khôi phục bản sao đã báo mất khi tìm lại được.
+    [HttpPost]
+    public async Task<IActionResult> RestoreCopy(string copyId, int bookId, CancellationToken ct)
+    {
+        try
+        {
+            TempData["Flash"] = await _books.RestoreCopyAsync(copyId, User.GetAccountId(), ct);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction("Details", "Books", new { id = bookId });
+    }
+
     /// <summary>
     /// Trả lại trang danh sách và mở lại hộp thoại với dữ liệu vừa nhập; lỗi hiện dưới ô liên quan
     /// (hoặc ở đầu hộp thoại nếu không xác định được ô).

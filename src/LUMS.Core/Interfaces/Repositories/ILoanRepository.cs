@@ -21,6 +21,9 @@ public interface ILoanRepository : IRepository<Loan>
     /// Khoản mượn đang mở (chưa trả) của một bản sao, kèm Copy → BookTitle và Reader; CÓ tracking để sửa rồi SaveChanges
     /// (FR-02-02 trả sách). Null nếu bản sao không có ai đang mượn.
     /// </summary>
+    /// <summary>Các khoản mượn chưa trả của mọi bản sao thuộc một đầu sách, kèm Độc giả.</summary>
+    Task<IReadOnlyList<Loan>> GetOpenByBookAsync(int bookTitleId, CancellationToken ct = default);
+
     Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default);
 
     /// <summary>Số giao dịch trong ngày: khoản mượn tạo trong ngày + khoản mượn được trả trong ngày.</summary>

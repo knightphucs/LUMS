@@ -152,26 +152,76 @@ public class BookService : IBookService
             book.Copies.Add(copy);
             created.Add(copy.Id);
 
-            // Có người đang chờ sách này: bản sao mới được giữ cho người đứng đầu hàng chờ (FR-01-05),
-            // không để bản "Sẵn sàng" bị người khác mượn chen ngang.
-            var held = await ReservationQueue.PromoteNextAsync(
-                _reservations, book.Id, _clock.Today, ct, new QueueAudit(_logs, _notifications, now));
-            if (held is not null)
-            {
-                copy.Status = CopyStatus.DangGiuCho;
-                await _logs.AddAsync(new SystemLog
-                {
-                    AccountId = held.ReaderId,
-                    Action = $"Bản sao mới {copy.Id} được giữ cho lượt đặt trước sách \"{book.Title}\" (hạng đầu hàng chờ)",
-                    RelatedObject = $"Reservation:{held.Id}",
-                    Timestamp = now
-                }, ct);
-            }
+            await HoldForQueueAsync(book, copy, now, ct);
         }
 
         await _uow.SaveChangesAsync(ct);
         return created;
     }
+
+    public async Task<string> RestoreCopyAsync(string copyId, int librarianId, CancellationToken ct = default)
+    {
+        var id = (copyId ?? string.Empty).Trim();
+        if (id.Length == 0)
+        {
+            throw new DomainException("Vui lòng nhập mã bản sao cần khôi phục.");
+        }
+
+        var copy = await _books.GetCopyForUpdateAsync(id, ct)
+                   ?? throw new NotFoundException($"Không tìm thấy bản sao \"{id}\".");
+
+        if (copy.Status != CopyStatus.Mat)
+        {
+            throw new DomainException($"Bản sao {copy.Id} đang ở trạng thái \"{StatusName(copy.Status)}\", chỉ khôi phục được bản sao \"Mất\".");
+        }
+
+        var now = _clock.Now;
+        copy.Status = CopyStatus.SanSang;
+        await _logs.AddAsync(new SystemLog
+        {
+            AccountId = librarianId,
+            Action = $"Khôi phục bản sao bị mất {copy.Id} của sách \"{copy.BookTitle.Title}\"",
+            RelatedObject = $"Copy:{copy.Id}",
+            Timestamp = now
+        }, ct);
+
+        // Có người đang chờ sách này thì bản vừa tìm lại được giữ cho họ, giống bản sao mới thêm.
+        var held = await HoldForQueueAsync(copy.BookTitle, copy, now, ct);
+        await _uow.SaveChangesAsync(ct);
+        return held
+            ? $"Đã khôi phục bản sao {copy.Id} và giữ chỗ cho Độc giả đang chờ."
+            : $"Đã khôi phục bản sao {copy.Id}, sách sẵn sàng cho mượn.";
+    }
+
+    /// <summary>Có người đang chờ đầu sách này: giữ bản sao vừa sẵn sàng cho người đứng đầu hàng chờ (FR-01-05).</summary>
+    private async Task<bool> HoldForQueueAsync(BookTitle book, Copy copy, DateTime now, CancellationToken ct)
+    {
+        var held = await ReservationQueue.PromoteNextAsync(
+            _reservations, book.Id, _clock.Today, ct, new QueueAudit(_logs, _notifications, now));
+        if (held is null)
+        {
+            return false;
+        }
+
+        copy.Status = CopyStatus.DangGiuCho;
+        await _logs.AddAsync(new SystemLog
+        {
+            AccountId = held.ReaderId,
+            Action = $"Bản sao {copy.Id} được giữ cho lượt đặt trước sách \"{book.Title}\" (hạng đầu hàng chờ)",
+            RelatedObject = $"Reservation:{held.Id}",
+            Timestamp = now
+        }, ct);
+        return true;
+    }
+
+    private static string StatusName(CopyStatus status) => status switch
+    {
+        CopyStatus.SanSang => "Sẵn sàng",
+        CopyStatus.DangDuocMuon => "Đang được mượn",
+        CopyStatus.DangGiuCho => "Đang giữ chỗ",
+        CopyStatus.Hong => "Hỏng",
+        _ => "Mất"
+    };
 
     public async Task UpdateBookAsync(
         int id, UpdateBookRequest request, ImageUpload? cover = null, CancellationToken ct = default)

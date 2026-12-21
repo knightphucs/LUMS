@@ -17,6 +17,10 @@ public record LoanDto(
     public bool CanRenew => RenewBlockedReason is null;
 }
 
+/// <summary>Người đang giữ một bản sao (cột "Người mượn" ở trang chi tiết sách, chỉ Thủ thư/Admin thấy).</summary>
+public record CopyBorrowerDto(
+    string CopyId, int LoanId, string ReaderName, string ReaderCode, DateOnly DueDate, bool IsOverdue);
+
 public record RenewLoanResult(int LoanId, DateOnly NewDueDate, int RenewalCount);
 
 /// <summary>Một lượt đặt trước của Độc giả (UC-01-05). QueuePosition là hạng trong hàng chờ khi "Đang chờ".</summary>

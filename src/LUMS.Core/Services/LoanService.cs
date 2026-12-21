@@ -152,6 +152,16 @@ public class LoanService : ILoanService
             overdueDays, overdueDays * policy.FinePerDay, loan.Status, fines);
     }
 
+    public async Task<IReadOnlyList<CopyBorrowerDto>> GetBorrowersByBookAsync(int bookTitleId, CancellationToken ct = default)
+    {
+        var open = await _loans.GetOpenByBookAsync(bookTitleId, ct);
+        var today = _clock.Today;
+        return open
+            .OrderBy(l => l.CopyId)
+            .Select(l => new CopyBorrowerDto(l.CopyId, l.Id, l.Reader.FullName, l.Reader.Code, l.DueDate, l.DueDate < today))
+            .ToList();
+    }
+
     public async Task<RenewLoanResult> RenewAsync(int loanId, int readerId, CancellationToken ct = default)
     {
         var loan = await _loans.GetByIdWithCopyAsync(loanId, ct)

@@ -48,6 +48,28 @@ public class LoanServiceTests
     }
 
     [Fact]
+    public async Task GetBorrowersByBook_ReturnsOnlyOpenLoansOfThatBook_WithOverdueFlag()
+    {
+        var onTime = AddLoan(1, dueInDays: 3);
+        var overdue = AddLoan(2, dueInDays: -2);
+        var returned = AddLoan(3, dueInDays: 3);
+        returned.ReturnedDate = _clock.Today;
+        var other = AddLoan(4, dueInDays: 3);
+        other.Copy.BookTitleId = BookId + 1;
+        foreach (var l in new[] { onTime, overdue, returned, other })
+        {
+            l.Reader = new Account { Id = l.ReaderId, FullName = "SV " + l.Id, Code = "2230" + l.Id };
+        }
+
+        var result = await CreateSut().GetBorrowersByBookAsync(BookId);
+
+        Assert.Equal(new[] { onTime.CopyId, overdue.CopyId }, result.Select(b => b.CopyId));
+        Assert.False(result[0].IsOverdue);
+        Assert.True(result[1].IsOverdue);
+        Assert.Equal("SV 1", result[0].ReaderName);
+    }
+
+    [Fact]
     public async Task RenewAsync_Success_UsesPolicyDays_WritesLogAndSavesOnce()
     {
         _policies.Items.Add(new PolicyConfiguration { MaxLoanDays = 7, MaxBooksPerReader = 5, FinePerDay = 5000 });
