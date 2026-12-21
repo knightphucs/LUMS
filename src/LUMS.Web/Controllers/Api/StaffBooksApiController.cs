@@ -106,4 +106,12 @@ public class StaffBooksApiController : ControllerBase
     [HttpPost("{id:int}/copies")]
     public async Task<ActionResult<AddCopiesResult>> AddCopies(int id, AddCopiesRequest request, CancellationToken ct) =>
         Ok(new AddCopiesResult(await _books.AddCopiesAsync(id, request.Count, ct)));
+
+    /// <summary>Khôi phục bản sao đã báo mất khi tìm lại được (về Sẵn sàng, hoặc Đang giữ chỗ nếu có người chờ).</summary>
+    /// <param name="copyId">Mã bản sao.</param>
+    /// <response code="404">Không tìm thấy bản sao.</response>
+    /// <response code="409">Bản sao không ở trạng thái Mất.</response>
+    [HttpPost("copies/{copyId}/restore")]
+    public async Task<ActionResult<RestoreCopyResult>> RestoreCopy(string copyId, CancellationToken ct) =>
+        Ok(new RestoreCopyResult(await _books.RestoreCopyAsync(copyId, User.GetAccountId(), ct)));
 }

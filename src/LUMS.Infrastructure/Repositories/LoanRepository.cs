@@ -36,6 +36,13 @@ public class LoanRepository : EfRepository<Loan>, ILoanRepository
     public Task<int> CountActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
         Db.Loans.CountAsync(l => l.ReaderId == readerId && l.Status != LoanStatus.DaTra, ct);
 
+    public async Task<IReadOnlyList<Loan>> GetOpenByBookAsync(int bookTitleId, CancellationToken ct = default) =>
+        await Db.Loans
+            .AsNoTracking()
+            .Include(l => l.Reader)
+            .Where(l => l.Copy.BookTitleId == bookTitleId && l.Status != LoanStatus.DaTra)
+            .ToListAsync(ct);
+
     public Task<Loan?> GetOpenByCopyAsync(string copyId, CancellationToken ct = default) =>
         Db.Loans
             .Include(l => l.Copy).ThenInclude(c => c.BookTitle)

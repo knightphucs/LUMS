@@ -1,8 +1,10 @@
+@using LUMS.Core.Dtos
 @model BookDetailsViewModel
 @{
     var book = Model.Book;
     var mine = Model.MyReservation;
     var isReader = User.IsInRole(AppRoles.Reader);
+    var isStaff = User.IsInRole(AppRoles.Librarian) || User.IsInRole(AppRoles.Admin);
     ViewData["Title"] = book.Title;
     var flash = TempData["Flash"] as string;
     var error = TempData["Error"] as string;
@@ -140,10 +142,19 @@
     </div>
 
     <div class="tabs__panel" role="tabpanel" id="panel-copies" aria-labelledby="tab-copies">
+        @if (isStaff)
+        {
+            <form method="post" asp-controller="Staff" asp-action="AddCopies" class="form-inline">
+                <input type="hidden" name="bookId" value="@book.Id" />
+                <label for="add-copies-count">Thêm bản sao</label>
+                <input id="add-copies-count" name="copyCount" type="number" value="1" min="1" max="@CreateBookRequest.MaxCopyCount" required />
+                <button class="btn btn--primary btn--sm" type="submit">Thêm</button>
+            </form>
+        }
         <div class="table-wrap">
             <table class="table">
                 <thead>
-                    <tr><th>Mã bản sao (Copy ID)</th><th>Vị trí kệ</th><th>Tình trạng</th></tr>
+                    <tr><th>Mã bản sao (Copy ID)</th><th>Vị trí kệ</th><th>Tình trạng</th>@if (isStaff){<th>Người mượn</th><th></th>}</tr>
                 </thead>
                 <tbody>
                     @foreach (var copy in book.Copies)
@@ -152,6 +163,34 @@
                             <td>@copy.Id</td>
                             <td>@copy.Shelf</td>
                             <td><span class="badge @DisplayText.CopyStatusBadge(copy.Status)">@DisplayText.CopyStatusName(copy.Status)</span></td>
+                            @if (isStaff)
+                            {
+                                <td>
+                                    @if (Model.Borrowers.TryGetValue(copy.Id, out var borrower))
+                                    {
+                                        <a asp-controller="Staff" asp-action="LoanDetails" asp-route-id="@borrower.LoanId">@borrower.ReaderName (@borrower.ReaderCode)</a>
+                                        <span class="muted">· hạn @borrower.DueDate.ToString("dd/MM/yyyy")</span>
+                                        @if (borrower.IsOverdue)
+                                        {
+                                            <span class="badge badge--danger">Quá hạn</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (copy.Status == CopyStatus.Mat)
+                                    {
+                                        <form method="post" asp-controller="Staff" asp-action="RestoreCopy">
+                                            <input type="hidden" name="copyId" value="@copy.Id" />
+                                            <input type="hidden" name="bookId" value="@book.Id" />
+                                            <button class="btn btn--outline btn--sm" type="submit">Khôi phục</button>
+                                        </form>
+                                    }
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>
