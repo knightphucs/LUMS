@@ -79,6 +79,12 @@ public class FineRepository : EfRepository<Fine>, IFineRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Fine>> GetByLoanAsync(int loanId, CancellationToken ct = default) =>
+        await Db.Fines.AsNoTracking()
+            .Where(f => f.LoanId == loanId)
+            .OrderByDescending(f => f.HandledAt).ThenByDescending(f => f.Id)
+            .ToListAsync(ct);
+
     public Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default) =>
         Db.Fines.AsNoTracking()
             .Include(f => f.Reader)

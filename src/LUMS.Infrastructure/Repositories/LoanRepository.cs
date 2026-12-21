@@ -16,6 +16,13 @@ public class LoanRepository : EfRepository<Loan>, ILoanRepository
     public Task<Loan?> GetByIdWithCopyAsync(int id, CancellationToken ct = default) =>
         Db.Loans.Include(l => l.Copy).FirstOrDefaultAsync(l => l.Id == id, ct);
 
+    public Task<Loan?> GetDetailAsync(int id, CancellationToken ct = default) =>
+        Db.Loans.AsNoTracking()
+            .Include(l => l.Copy).ThenInclude(c => c.BookTitle)
+            .Include(l => l.Reader)
+            .Include(l => l.Librarian)
+            .FirstOrDefaultAsync(l => l.Id == id, ct);
+
     public async Task<IReadOnlyList<Loan>> GetActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
         await Db.Loans.AsNoTracking()
             .Include(l => l.Copy).ThenInclude(c => c.BookTitle)

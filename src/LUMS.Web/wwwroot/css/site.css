@@ -108,6 +108,9 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: var(--s2) 0; }
 }
 .brand { font-size: 16px; font-weight: 700; color: var(--c-primary); white-space: nowrap; }
 .brand:hover { text-decoration: none; }
+.brand { display: inline-flex; align-items: center; flex-shrink: 0; }
+.brand__img { display: block; height: 44px; width: auto; }
+@media (max-width: 768px) { .brand__img { height: 34px; } }
 
 /* Tiêu đề dài (vd. "Quầy Thủ thư - Xử lý Mượn / Trả") phải co trước bằng "…", không được ép menu co lại. */
 .topbar__title { font-size: 16px; font-weight: 600; white-space: nowrap; flex: 0 100 auto; min-width: 80px; overflow: hidden; text-overflow: ellipsis; }
@@ -443,6 +446,59 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .reader-content { padding: var(--s3) var(--s3) var(--s5); min-width: 0; }
 
 .body--staff { background: var(--c-surface); }
+
+/* Khu vực nhân viên: menu dọc bên trái thay cho thanh menu ngang (8+ mục dễ tràn). */
+.topbar__inner--staff { max-width: none; }
+/* Sidebar dính mép trái cùng thanh trên cùng; nội dung giới hạn bề rộng và căn giữa phần còn lại (PC màn rộng không bị kéo giãn). */
+.staff-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+.staff-side {
+    position: sticky; top: var(--topbar-h); align-self: start;
+    height: calc(100vh - var(--topbar-h)); overflow-y: auto;
+    background: var(--c-bg); border-right: 1px solid var(--c-border);
+}
+.staff-side__nav { display: flex; flex-direction: column; padding: var(--s1) 0 var(--s3); }
+.staff-side__group {
+    padding: var(--s2) var(--s2) 6px; font-size: 10px; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--c-muted);
+}
+.staff-side__nav a {
+    padding: 11px var(--s2); font-size: 13px; color: var(--c-muted);
+    border-left: 3px solid transparent;
+}
+.staff-side__nav a:hover { text-decoration: none; background: #f1f4f9; color: var(--c-text); }
+.staff-side__nav a.is-active { color: var(--c-primary); font-weight: 600; border-left-color: var(--c-primary); background: var(--c-surface); }
+.staff-main { min-width: 0; max-width: 1360px; }
+.staff-toggle { flex-shrink: 0; border: 0; cursor: pointer; }
+.staff-shell, .staff-side { transition: grid-template-columns .2s ease; }
+/* Thu gọn: ẩn hẳn sidebar, nội dung chiếm toàn bề rộng. */
+.side-collapsed .staff-shell { grid-template-columns: 0 minmax(0, 1fr); }
+.side-collapsed .staff-side { visibility: hidden; overflow: hidden; border-right: 0; }
+
+/* Laptop / cửa sổ vừa: sidebar gọn hơn để nhường chỗ cho bảng nhiều cột. */
+@media (max-width: 1280px) {
+    .staff-shell { grid-template-columns: 200px minmax(0, 1fr); }
+    .side-collapsed .staff-shell { grid-template-columns: 0 minmax(0, 1fr); }
+    .staff-side__nav a { font-size: 12.5px; padding: 10px var(--s2); }
+    .staff-main { padding-left: var(--s2); padding-right: var(--s2); }
+}
+/* Laptop màn thấp (≈768px cao): bớt khoảng đệm dọc để menu không phải cuộn. */
+@media (max-height: 760px) and (min-width: 901px) {
+    .staff-side__group { padding-top: var(--s1); }
+    .staff-side__nav a { padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* Màn hình hẹp: menu thành một dải ngang cuộn được dưới thanh trên cùng (thay cho .topnav vốn bị ẩn). */
+@media (max-width: 900px) {
+    .staff-shell, .side-collapsed .staff-shell { grid-template-columns: 1fr; }
+    .side-collapsed .staff-side { visibility: visible; }
+    .staff-toggle { display: none; }
+    .staff-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--c-border); overflow: visible; }
+    .staff-side__nav { flex-direction: row; overflow-x: auto; padding: 0 var(--s1); scrollbar-width: none; }
+    .staff-side__nav::-webkit-scrollbar { display: none; }
+    .staff-side__group { display: none; }
+    .staff-side__nav a { white-space: nowrap; flex: 0 0 auto; border-left: 0; border-bottom: 3px solid transparent; padding: 12px var(--s2); }
+    .staff-side__nav a.is-active { border-bottom-color: var(--c-primary); }
+}
 .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s3); }
 .stat { border: 1px solid var(--c-border); border-radius: var(--radius); padding: var(--s2) var(--s2) var(--s3); background: var(--c-surface); }
 .stat__label { font-size: 11px; color: var(--c-muted); }
@@ -526,6 +582,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
 .auth__brand { background: var(--c-navy); color: #fff; padding: var(--s5) var(--s5); display: flex; flex-direction: column; justify-content: space-between; }
 .auth__logo { color: #fff; font-size: 18px; font-weight: 600; }
 .auth__logo:hover { text-decoration: none; }
+.auth__logo { display: inline-block; align-self: flex-start; background: #fff; border-radius: var(--radius-lg); padding: 10px 16px; }
+.auth__logo-img { display: block; height: 56px; width: auto; }
 .auth__brand h2 { font-size: 22px; font-weight: 600; line-height: 1.3; }
 .auth__brand p { color: var(--c-navy-text); font-size: 13px; margin-top: var(--s1); }
 .auth__form { display: grid; place-items: center; padding: var(--s4) var(--s3); }
@@ -638,6 +696,8 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
     .auth { grid-template-columns: 1fr; }
     .auth__brand { padding: var(--s3) var(--s2); gap: var(--s2); }
     .auth__brand span { display: none; }
+    .auth__logo { padding: 8px 12px; }
+    .auth__logo-img { height: 44px; }
 
     .toast-region { left: var(--s2); right: var(--s2); bottom: 72px; max-width: none; }
 
@@ -703,7 +763,7 @@ img.avatar, img.thumb { object-fit: cover; padding: 0; }
     .circ__facts { grid-template-columns: 140px 1fr; }
 }
 @media print {
-    body.body--staff .topbar, .skip-link, .circ, .circ__stats, .alert { display: none !important; }
+    body.body--staff .topbar, body.body--staff .staff-side, .skip-link, .circ, .circ__stats, .alert { display: none !important; }
     .receipt { border: 0; padding: 0; }
 }
 
@@ -805,7 +865,7 @@ a.chart__col:focus-visible { outline: 3px solid #c7d6fb; outline-offset: 2px; bo
 
 .table--click tbody tr[data-href] { cursor: pointer; }
 .table--click tbody tr[data-href]:hover { background: #f5f7ff; }
-.table--click tbody tr[data-href] a { color: inherit; text-decoration: none; }
+.table--click tbody tr[data-href] a:not(.btn) { color: inherit; text-decoration: none; }
 .table--click tbody tr[data-href] a:focus-visible { outline: 3px solid #c7d6fb; }
 
 .plain-list a { color: inherit; text-decoration: none; display: block; padding: 2px 0; }

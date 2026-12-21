@@ -40,6 +40,9 @@ public sealed class FakeLoanRepository : ILoanRepository
     public Task<Loan?> GetByIdWithCopyAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(l => l.Id == id));
 
+    public Task<Loan?> GetDetailAsync(int id, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(l => l.Id == id));
+
     public Task<IReadOnlyList<Loan>> GetActiveByReaderAsync(int readerId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Loan>>(
             Items.Where(l => l.ReaderId == readerId && l.ReturnedDate is null).ToList());

@@ -224,7 +224,22 @@ public class StaffController : Controller
         }
     }
 
-    // POST /Staff/ExpireHolds — giải phóng các lượt giữ chỗ đã quá hạn nhận sách (FR-01-05).
+    // GET /Staff/LoanDetails/5 — thông tin đầy đủ của một khoản mượn
+    [HttpGet("/Staff/LoanDetails/{id:int}")]
+    public async Task<IActionResult> LoanDetails(int id, CancellationToken ct)
+    {
+        try
+        {
+            return View(await _loans.GetLoanDetailAsync(id, ct));
+        }
+        catch (NotFoundException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Loans));
+        }
+    }
+
+    // POST /Staff/ExpireHolds —giải phóng các lượt giữ chỗ đã quá hạn nhận sách (FR-01-05).
     [HttpPost]
     public async Task<IActionResult> ExpireHolds(CancellationToken ct)
     {

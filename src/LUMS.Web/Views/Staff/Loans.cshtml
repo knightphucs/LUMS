@@ -61,7 +61,7 @@
 </div>
 
 <div class="table-wrap">
-    <table class="table">
+    <table class="table table--click">
         <thead>
             <tr>
                 <th>Mã bản sao</th>
@@ -71,12 +71,14 @@
                 <th>Hạn trả</th>
                 <th>Ngày trả</th>
                 <th>Trạng thái</th>
+                <th>Thông tin</th>
             </tr>
         </thead>
         <tbody>
             @foreach (var l in Model.Result.Items)
             {
-                <tr>
+                var detailHref = Url.Action("LoanDetails", "Staff", new { id = l.Id });
+                <tr data-href="@detailHref">
                     <td class="nowrap">@l.CopyId</td>
                     <td>@l.BookTitle</td>
                     <td>
@@ -89,11 +91,12 @@
                     <td class="nowrap @(l.OverdueDays > 0 ? "text-danger" : "")">@DisplayText.Date(l.DueDate)</td>
                     <td class="nowrap">@(l.ReturnedDate is { } returned ? DisplayText.Date(returned) : "—")</td>
                     <td><span class="badge @DisplayText.LoanStateBadge(l.Status, l.OverdueDays)">@DisplayText.LoanStateName(l.Status, l.OverdueDays)</span></td>
+                    <td><a class="btn btn--outline-muted btn--sm" href="@detailHref">Thông tin</a></td>
                 </tr>
             }
             @if (Model.Result.Items.Count == 0)
             {
-                <tr><td colspan="7" class="muted center">Không có khoản mượn phù hợp.</td></tr>
+                <tr><td colspan="8" class="muted center">Không có khoản mượn phù hợp.</td></tr>
             }
         </tbody>
     </table>

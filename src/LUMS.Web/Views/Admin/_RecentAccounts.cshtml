@@ -11,7 +11,7 @@
             <tbody>
                 @foreach (var a in Model.RecentAccounts)
                 {
-                    var href = Url.Action("Accounts", "Admin", new { edit = a.Id });
+                    var href = Url.Action("AccountDetails", "Admin", new { id = a.Id });
                     <tr data-href="@href">
                         <td><a href="@href">@a.FullName</a></td>
                         <td>@DisplayText.RoleName(a.Role)</td>

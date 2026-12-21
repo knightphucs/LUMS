@@ -28,6 +28,7 @@ public class SystemLogService : ISystemLogService
             criteria.Keyword?.Trim(),
             Math.Max(1, criteria.Page),
             Math.Clamp(criteria.PageSize, 1, 100),
+            criteria.AccountId,
             ct);
 
         var items = result.Items

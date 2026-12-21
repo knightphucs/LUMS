@@ -1,0 +1,56 @@
+@model AccountDetailsViewModel
+@{
+    var account = Model.Account;
+    ViewData["Title"] = $"Tài khoản {account.FullName}";
+}
+
+<div class="toolbar">
+    <a class="btn btn--outline-muted" asp-action="Accounts">&larr; Danh sách tài khoản</a>
+    <span class="toolbar__spacer"></span>
+    <a class="btn btn--primary" asp-action="Accounts" asp-route-edit="@account.Id">Sửa tài khoản</a>
+</div>
+
+<section class="panel" aria-labelledby="acc-info">
+    <div class="panel__head">
+        <h2 id="acc-info" class="panel__title">Thông tin tài khoản</h2>
+        <span class="badge @DisplayText.AccountStatusBadge(account.Status)">@DisplayText.AccountStatusName(account.Status)</span>
+    </div>
+    <dl class="profile__facts">
+        <dt class="muted">Họ tên</dt><dd>@account.FullName</dd>
+        <dt class="muted">MSSV / Mã NV</dt><dd>@account.Code</dd>
+        <dt class="muted">Email</dt><dd>@account.Email</dd>
+        <dt class="muted">Vai trò</dt>
+        <dd><span class="badge @DisplayText.RoleBadge(account.Role)">@DisplayText.RoleName(account.Role)</span></dd>
+        @if (account.ReaderType is { } readerType)
+        {
+            <dt class="muted">Loại độc giả</dt><dd>@readerType</dd>
+        }
+        <dt class="muted">Ngày tạo</dt><dd>@DisplayText.DateTimeText(account.CreatedAt)</dd>
+    </dl>
+</section>
+
+<section class="panel" aria-labelledby="acc-log">
+    <div class="panel__head">
+        <h2 id="acc-log" class="panel__title">Nhật ký hoạt động <span class="muted small">(@Model.Logs.TotalCount dòng)</span></h2>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Thời gian</th><th>Hành động</th></tr></thead>
+            <tbody>
+                @foreach (var log in Model.Logs.Items)
+                {
+                    <tr>
+                        <td class="nowrap">@DisplayText.DateTimeText(log.Timestamp)</td>
+                        <td>@log.Action</td>
+                    </tr>
+                }
+                @if (Model.Logs.Items.Count == 0)
+                {
+                    <tr><td colspan="2" class="muted center">Tài khoản này chưa có hoạt động nào được ghi nhận.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<partial name="_Pager" model="Model.Pager" />

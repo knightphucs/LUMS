@@ -1,0 +1,74 @@
+@model LoanDetailDto
+@{
+    ViewData["Title"] = $"Khoản mượn #{Model.Id}";
+}
+
+<div class="toolbar">
+    <a class="btn btn--outline-muted" asp-action="Loans">&larr; Danh sách khoản mượn</a>
+</div>
+
+<section class="panel" aria-labelledby="loan-info">
+    <div class="panel__head">
+        <h2 id="loan-info" class="panel__title">Khoản mượn #@Model.Id</h2>
+        <span class="badge @DisplayText.LoanStateBadge(Model.Status, Model.OverdueDays)">@DisplayText.LoanStateName(Model.Status, Model.OverdueDays)</span>
+    </div>
+    <dl class="profile__facts">
+        <dt class="muted">Tên sách</dt>
+        <dd><a asp-controller="Books" asp-action="Details" asp-route-id="@Model.BookTitleId">@Model.BookTitle</a></dd>
+        <dt class="muted">Tác giả</dt><dd>@Model.Author</dd>
+        <dt class="muted">ISBN</dt><dd>@Model.Isbn</dd>
+        <dt class="muted">Mã bản sao</dt><dd>@Model.CopyId</dd>
+        <dt class="muted">Độc giả</dt>
+        <dd>
+            @Model.ReaderName
+            (<a asp-controller="Staff" asp-action="Circulation" asp-route-readerCode="@Model.ReaderCode">@Model.ReaderCode</a>)
+            <div class="muted small">@Model.ReaderEmail</div>
+        </dd>
+        <dt class="muted">Thủ thư cho mượn</dt><dd>@(Model.LibrarianName ?? "—")</dd>
+        <dt class="muted">Ngày mượn</dt><dd>@DisplayText.DateTimeText(Model.BorrowedAt)</dd>
+        <dt class="muted">Hạn trả</dt>
+        <dd class="@(Model.OverdueDays > 0 ? "text-danger" : "")">@DisplayText.Date(Model.DueDate)</dd>
+        <dt class="muted">Ngày trả</dt><dd>@(Model.ReturnedDate is { } returned ? DisplayText.Date(returned) : "Chưa trả")</dd>
+        <dt class="muted">Số lần gia hạn</dt><dd>@Model.RenewalCount</dd>
+        @if (Model.OverdueDays > 0)
+        {
+            <dt class="muted">Quá hạn</dt>
+            <dd class="text-danger">@Model.OverdueDays ngày — tiền phạt tạm tính @DisplayText.Money(Model.EstimatedFine)</dd>
+        }
+    </dl>
+</section>
+
+<section class="panel" aria-labelledby="loan-fines">
+    <div class="panel__head">
+        <h2 id="loan-fines" class="panel__title">Phiếu phạt liên quan <span class="muted small">(@Model.Fines.Count)</span></h2>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Phiếu</th><th>Loại</th><th>Số tiền</th><th>Ngày lập</th><th>Thanh toán</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+                @foreach (var f in Model.Fines)
+                {
+                    <tr>
+                        <td class="nowrap">#@f.Id</td>
+                        <td>@DisplayText.FineTypeName(f.Type)</td>
+                        <td class="nowrap">@DisplayText.Money(f.Amount)</td>
+                        <td class="nowrap">@DisplayText.DateTimeText(f.HandledAt)</td>
+                        <td>
+                            <span class="badge @DisplayText.PaymentStatusBadge(f.PaymentStatus)">@DisplayText.PaymentStatusName(f.PaymentStatus)</span>
+                            @if (f.PaidAt is { } paidAt)
+                            {
+                                <div class="muted small">@DisplayText.DateTimeText(paidAt)</div>
+                            }
+                        </td>
+                        <td>@(string.IsNullOrWhiteSpace(f.Note) ? "—" : f.Note)</td>
+                    </tr>
+                }
+                @if (Model.Fines.Count == 0)
+                {
+                    <tr><td colspan="6" class="muted center">Khoản mượn này chưa có phiếu phạt.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <a class="panel__more" asp-action="Fines">Mở trang phiếu phạt &rarr;</a>
+</section>

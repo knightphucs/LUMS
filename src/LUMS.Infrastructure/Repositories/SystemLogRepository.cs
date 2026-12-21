@@ -20,10 +20,13 @@ public class SystemLogRepository : EfRepository<SystemLog>, ISystemLogRepository
             .ToListAsync(ct);
 
     public async Task<PagedResult<SystemLog>> SearchAsync(
-        DateTime? from, DateTime? toExclusive, string? keyword, int page, int pageSize, CancellationToken ct = default)
+        DateTime? from, DateTime? toExclusive, string? keyword, int page, int pageSize,
+        int? accountId = null, CancellationToken ct = default)
     {
         var query = Db.SystemLogs.AsNoTracking().AsQueryable();
 
+        if (accountId is { } owner)
+            query = query.Where(l => l.AccountId == owner);
         if (from is { } start)
             query = query.Where(l => l.Timestamp >= start);
         if (toExclusive is { } end)

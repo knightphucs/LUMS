@@ -42,6 +42,10 @@ public sealed class FakeFineRepository : IFineRepository
             .Take(take)
             .ToList());
 
+    public Task<IReadOnlyList<Fine>> GetByLoanAsync(int loanId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Fine>>(
+            Items.Where(f => f.LoanId == loanId).OrderByDescending(f => f.HandledAt).ToList());
+
     public Task<Fine?> GetByIdWithDetailsAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(f => f.Id == id));
 

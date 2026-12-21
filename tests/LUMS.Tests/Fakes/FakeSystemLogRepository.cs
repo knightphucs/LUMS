@@ -12,9 +12,11 @@ public sealed class FakeSystemLogRepository : ISystemLogRepository
         Task.FromResult<IReadOnlyList<SystemLog>>(Items.OrderByDescending(l => l.Timestamp).Take(take).ToList());
 
     public Task<PagedResult<SystemLog>> SearchAsync(
-        DateTime? from, DateTime? toExclusive, string? keyword, int page, int pageSize, CancellationToken ct = default)
+        DateTime? from, DateTime? toExclusive, string? keyword, int page, int pageSize,
+        int? accountId = null, CancellationToken ct = default)
     {
         var matches = Items
+            .Where(l => accountId is null || l.AccountId == accountId)
             .Where(l => from is null || l.Timestamp >= from)
             .Where(l => toExclusive is null || l.Timestamp < toExclusive)
             .Where(l => string.IsNullOrWhiteSpace(keyword)
