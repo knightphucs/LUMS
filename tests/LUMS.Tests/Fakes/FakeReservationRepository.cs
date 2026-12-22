@@ -70,6 +70,21 @@ public sealed class FakeReservationRepository : IReservationRepository
             .ToList());
     }
 
+    public Task<IReadOnlyList<Reservation>> GetActiveQueuesAsync(
+        string? titleKeyword, string? readerCode, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Reservation>>(Items
+            .Where(r => r.IsActive)
+            .Where(r => string.IsNullOrEmpty(titleKeyword)
+                        || r.BookTitle.Title.Contains(titleKeyword, StringComparison.OrdinalIgnoreCase))
+            .Where(r => string.IsNullOrEmpty(readerCode) || r.Reader.Code == readerCode || r.Reader.Email == readerCode)
+            .OrderBy(r => r.BookTitle.Title)
+            .ThenBy(r => r.BookTitleId)
+            .ThenByDescending(r => r.Status == ReservationStatus.SanSangNhanSach)
+            .ThenBy(r => r.QueuePosition)
+            .ThenBy(r => r.ReservedAt)
+            .Take(take)
+            .ToList());
+
     public Task<Reservation?> GetForUpdateAsync(int id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(r => r.Id == id));
 

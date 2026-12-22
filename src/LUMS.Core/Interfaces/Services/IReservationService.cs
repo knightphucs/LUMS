@@ -39,4 +39,11 @@ public interface IReservationService
     /// </summary>
     Task<IReadOnlyList<StaffReservationDto>> SearchAsync(
         string? readerCode, bool activeOnly = true, CancellationToken ct = default);
+
+    /// <summary>
+    /// FR-01-05 (phía Thủ thư): hàng chờ còn hiệu lực theo từng đầu sách, lọc theo tên sách và/hoặc mã thẻ, email
+    /// Độc giả. Lọc theo Độc giả vẫn giữ nguyên hạng thật trong hàng chờ.
+    /// </summary>
+    Task<ReservationQueueListDto> GetQueuesAsync(
+        string? titleKeyword, string? readerCode, CancellationToken ct = default);
 }

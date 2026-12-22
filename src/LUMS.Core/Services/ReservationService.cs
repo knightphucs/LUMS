@@ -14,6 +14,9 @@ public class ReservationService : IReservationService
     /// <summary>Số lượt tối đa trả về cho Thủ thư mỗi lần xem (giống danh sách phiếu phạt).</summary>
     private const int SearchLimit = 100;
 
+    /// <summary>Số lượt tối đa trên trang hàng chờ của Thủ thư.</summary>
+    public const int QueueViewLimit = 500;
+
     private readonly IReservationRepository _reservations;
     private readonly IBookRepository _books;
     private readonly ILoanRepository _loans;
@@ -58,6 +61,28 @@ public class ReservationService : IReservationService
                 r.Id, r.BookTitleId, r.BookTitle.Title, r.Reader.Code, r.Reader.FullName,
                 r.Status, r.QueuePosition, r.ReservedAt, r.HoldUntil))
             .ToList();
+    }
+
+    public async Task<ReservationQueueListDto> GetQueuesAsync(
+        string? titleKeyword, string? readerCode, CancellationToken ct = default)
+    {
+        // Lấy dư một lượt để biết danh sách có bị cắt hay không.
+        var items = await _reservations.GetActiveQueuesAsync(
+            titleKeyword?.Trim(), readerCode?.Trim(), QueueViewLimit + 1, ct);
+
+        var queues = items
+            .Take(QueueViewLimit)
+            .GroupBy(r => r.BookTitleId)
+            .Select(g => new ReservationQueueDto(
+                g.Key,
+                g.First().BookTitle.Title,
+                g.Select(r => new StaffReservationDto(
+                        r.Id, r.BookTitleId, r.BookTitle.Title, r.Reader.Code, r.Reader.FullName,
+                        r.Status, r.QueuePosition, r.ReservedAt, r.HoldUntil))
+                    .ToList()))
+            .ToList();
+
+        return new ReservationQueueListDto(queues, items.Count > QueueViewLimit);
     }
 
     public async Task<string?> GetReserveBlockedReasonAsync(int readerId, int bookTitleId, CancellationToken ct = default) =>

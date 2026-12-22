@@ -1,0 +1,72 @@
+@model ReservationsViewModel
+@{
+    ViewData["Title"] = "Đặt trước";
+    var queues = Model.Result.Queues;
+    var hasFilter = !string.IsNullOrEmpty(Model.Keyword) || !string.IsNullOrEmpty(Model.ReaderCode);
+}
+
+@* Hàng chờ đặt trước theo đầu sách (FR-01-05): chỉ xem, lượt đã giữ chỗ đứng trước lượt đang chờ. *@
+<h2 class="panel__title panel__title--lg">
+    Hàng chờ đặt trước <span class="muted small">(@queues.Sum(q => q.Entries.Count) lượt, @queues.Count đầu sách)</span>
+</h2>
+
+<div class="toolbar">
+    <form method="get" asp-action="Reservations" class="toolbar__form" role="search">
+        <label class="sr-only" for="res-keyword">Tên sách</label>
+        <input id="res-keyword" class="toolbar__search" name="keyword" type="search" value="@Model.Keyword"
+               placeholder="Tìm theo tên sách..." autocomplete="off" />
+
+        <label class="sr-only" for="res-reader">Mã thẻ hoặc email</label>
+        <input id="res-reader" class="toolbar__search" name="readerCode" type="search" value="@Model.ReaderCode"
+               placeholder="Mã thẻ hoặc email độc giả..." autocomplete="off" />
+
+        <button type="submit" class="btn btn--outline-muted">Lọc</button>
+        @if (hasFilter)
+        {
+            <a class="btn btn--outline-muted" asp-action="Reservations">Xóa lọc</a>
+        }
+    </form>
+</div>
+
+@if (Model.Result.IsTruncated)
+{
+    <div class="alert alert--danger" role="status">Danh sách quá dài nên chưa hiển thị hết. Hãy lọc theo tên sách hoặc độc giả.</div>
+}
+
+@if (queues.Count == 0)
+{
+    <p class="muted">@(hasFilter ? "Không có lượt đặt trước phù hợp." : "Chưa có ai đặt trước.")</p>
+}
+
+@foreach (var queue in queues)
+{
+    <section class="panel">
+        <h3 class="panel__title">
+            <a asp-controller="Books" asp-action="Details" asp-route-id="@queue.BookTitleId">@queue.BookTitle</a>
+            <span class="muted small">(@queue.Entries.Count lượt)</span>
+        </h3>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th>Độc giả</th><th>Trạng thái</th><th>Đặt lúc</th><th>Giữ đến</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in queue.Entries)
+                    {
+                        <tr>
+                            <td>
+                                @r.ReaderName
+                                <div class="muted small">
+                                    <a asp-action="Circulation" asp-route-readerCode="@r.ReaderCode">@r.ReaderCode</a>
+                                </div>
+                            </td>
+                            <td><span class="badge @DisplayText.ReservationBadge(r.Status)">@DisplayText.ReservationName(r.Status, r.QueuePosition)</span></td>
+                            <td class="nowrap">@r.ReservedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="nowrap">@(r.HoldUntil is { } until ? DisplayText.Date(until) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

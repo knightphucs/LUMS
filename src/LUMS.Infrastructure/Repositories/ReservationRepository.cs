@@ -149,6 +149,38 @@ public class ReservationRepository : EfRepository<Reservation>, IReservationRepo
             .ToListAsync(ct);
     }
 
+    // Hàng chờ còn hiệu lực theo đầu sách cho Thủ thư (FR-01-05), không tracking.
+    public async Task<IReadOnlyList<Reservation>> GetActiveQueuesAsync(
+        string? titleKeyword, string? readerCode, int take, CancellationToken ct = default)
+    {
+        var query = Db.Reservations.AsNoTracking()
+            .Include(r => r.Reader)
+            .Include(r => r.BookTitle)
+            .Where(r => r.Status == ReservationStatus.DangCho
+                        || r.Status == ReservationStatus.SanSangNhanSach);
+
+        if (!string.IsNullOrWhiteSpace(titleKeyword))
+        {
+            var keyword = titleKeyword.Trim();
+            query = query.Where(r => r.BookTitle.Title.Contains(keyword));
+        }
+
+        if (!string.IsNullOrWhiteSpace(readerCode))
+        {
+            var code = readerCode.Trim();
+            query = query.Where(r => r.Reader.Code == code || r.Reader.Email == code);
+        }
+
+        return await query
+            .OrderBy(r => r.BookTitle.Title)
+            .ThenBy(r => r.BookTitleId)
+            .ThenByDescending(r => r.Status == ReservationStatus.SanSangNhanSach)
+            .ThenBy(r => r.QueuePosition)
+            .ThenBy(r => r.ReservedAt)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
     // Lượt "Sẵn sàng nhận sách" đã quá hạn giữ chỗ, kèm đầu sách (có tracking) để hết hạn.
     public async Task<IReadOnlyList<Reservation>> GetExpiredHoldsAsync(DateOnly today, CancellationToken ct = default)
     {

@@ -45,6 +45,12 @@ public record StaffReservationDto(
     DateTime ReservedAt,
     DateOnly? HoldUntil);
 
+/// <summary>Hàng chờ còn hiệu lực của một đầu sách: lượt đã giữ chỗ trước, sau đó lượt đang chờ theo hạng (FR-01-05).</summary>
+public record ReservationQueueDto(int BookTitleId, string BookTitle, IReadOnlyList<StaffReservationDto> Entries);
+
+/// <summary>Kết quả trang hàng chờ; <paramref name="IsTruncated"/> = còn lượt chưa hiển thị, cần lọc hẹp lại.</summary>
+public record ReservationQueueListDto(IReadOnlyList<ReservationQueueDto> Queues, bool IsTruncated);
+
 /// <summary>
 /// Thông tin Độc giả hiện ở quầy Mượn/Trả (FR-02-01) sau khi quét mã thẻ.
 /// <see cref="BlockedReason"/> khác null = không cho mượn thêm (bị khóa, mượn đủ, còn phạt).

@@ -177,6 +177,18 @@ public class StaffController : Controller
         return View(nameof(Circulation), model);
     }
 
+    // ===================== Hàng chờ đặt trước (FR-01-05) =====================
+
+    // GET /Staff/Reservations?keyword=&readerCode=
+    [HttpGet]
+    public async Task<IActionResult> Reservations(string? keyword, string? readerCode, CancellationToken ct) =>
+        View(new ReservationsViewModel
+        {
+            Keyword = keyword?.Trim(),
+            ReaderCode = readerCode?.Trim(),
+            Result = await _reservations.GetQueuesAsync(keyword, readerCode, ct)
+        });
+
     // ===================== Danh sách khoản mượn (đích điều hướng từ Dashboard) =====================
 
     // GET /Staff/Loans?status=&keyword=&year=&month=&pageNumber=

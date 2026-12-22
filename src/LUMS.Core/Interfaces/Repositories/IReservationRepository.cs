@@ -46,4 +46,11 @@ public interface IReservationRepository : IRepository<Reservation>
     /// </summary>
     Task<IReadOnlyList<Reservation>> SearchAsync(
         string? readerCode, bool activeOnly, int take, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lượt còn hiệu lực kèm Độc giả và đầu sách (không tracking), xếp theo tên sách; trong mỗi đầu sách lượt
+    /// "Sẵn sàng nhận sách" đứng trước, rồi theo hạng và thời điểm đặt. Bộ lọc null/trống = không lọc.
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> GetActiveQueuesAsync(
+        string? titleKeyword, string? readerCode, int take, CancellationToken ct = default);
 }
